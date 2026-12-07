@@ -1338,3 +1338,49 @@ a:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* =========================================================
+   THEME TOGGLE BUTTON
+========================================================= */
+
+.btn-theme {
+  width: 39px;
+  height: 39px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+
+  font-size: 16px;
+
+  transition: var(--transition);
+}
+
+.btn-theme:hover {
+  background: var(--primary-transparent);
+  color: var(--primary-light);
+  border-color: var(--primary);
+  transform: translateY(-2px);
+}
+
+.btn-theme:focus {
+  box-shadow: 0 0 0 3px var(--primary-transparent);
+}
+
+@keyframes codifyNotificationIn {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

@@ -424,23 +424,32 @@ function initializeRegistrationForm() {
         throw new Error("Unable to save the account.");
       }
 
-      showMessage(
-        "Account created successfully! You can now log in.",
-        "success",
-      );
+      // Account successfully created.
+      // Automatically log the user in.
 
       registerForm.reset();
 
+      // Create an authenticated local session.
+      const sessionSaved = CodifyStorage.saveSession(newUser);
+
+      if (!sessionSaved) {
+        throw new Error(
+          "Account created, but login session could not be saved.",
+        );
+      }
+
+      showMessage(
+        "Account created successfully! Welcome to Codify.",
+        "success",
+      );
+
+      // Close registration modal.
       closeAuthModal("registerModal");
 
-      // Open the login modal after registration.
+      // Redirect directly to the dashboard.
       setTimeout(() => {
-        const loginModalElement = document.getElementById("loginModal");
-
-        if (loginModalElement && window.bootstrap) {
-          bootstrap.Modal.getOrCreateInstance(loginModalElement).show();
-        }
-      }, 400);
+        window.location.href = "app.html";
+      }, 700);
     } catch (error) {
       console.error("Registration error:", error);
 

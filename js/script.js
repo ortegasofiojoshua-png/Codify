@@ -34,18 +34,106 @@ const Codify = {
    02. INITIALIZE WEBSITE
 ========================================================= */
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", function () {
   initializeTheme();
   initializeThemeToggle();
 
   initializeLoginForm();
   initializeRegistrationForm();
 
+  initializeAdminCodeField();
+
   initializeModalNavigation();
   initializeMobileNavigation();
-
   initializeForgotPassword();
 });
+
+/* ==========================================
+   CODIFY AUTHENTICATION HELPERS
+========================================== */
+
+// Change this to your own administrator registration code.
+// This is only a prototype restriction, NOT secure admin authorization.
+const CODIFY_ADMIN_ACCESS_CODE = "ADMIN_2026";
+
+// Generate a secure password hash using PBKDF2.
+async function hashPassword(password, salt = null) {
+  if (!window.crypto?.subtle) {
+    throw new Error(
+      "Secure password hashing is unavailable. Open Codify using localhost or VS Code Live Server.",
+    );
+  }
+
+  const encoder = new TextEncoder();
+
+  const actualSalt = salt
+    ? Uint8Array.from(atob(salt), (char) => char.charCodeAt(0))
+    : crypto.getRandomValues(new Uint8Array(16));
+
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+
+  const derivedBits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: actualSalt,
+      iterations: 210000,
+      hash: "SHA-256",
+    },
+    keyMaterial,
+    256,
+  );
+
+  const hashArray = Array.from(new Uint8Array(derivedBits));
+
+  const passwordHash = btoa(String.fromCharCode(...hashArray));
+
+  const saltString = btoa(String.fromCharCode(...actualSalt));
+
+  return {
+    passwordHash,
+    passwordSalt: saltString,
+  };
+}
+
+// Compare a login password with its saved hash.
+async function verifyPassword(password, user) {
+  const result = await hashPassword(password, user.passwordSalt);
+
+  return result.passwordHash === user.passwordHash;
+}
+
+// Generate a unique local account ID.
+function generateUserId() {
+  return "USR-" + Date.now() + "-" + Math.random().toString(36).substring(2, 8);
+}
+
+// Check for duplicate usernames and email addresses.
+function isDuplicateAccount(username, email) {
+  const users = CodifyStorage.getUsers();
+
+  return users.some(
+    (user) =>
+      user.username.toLowerCase() === username.toLowerCase() ||
+      user.email.toLowerCase() === email.toLowerCase(),
+  );
+}
+
+// Close a Bootstrap modal.
+function closeAuthModal(modalId) {
+  const modalElement = document.getElementById(modalId);
+
+  if (!modalElement || !window.bootstrap) return;
+
+  const modal = bootstrap.Modal.getInstance(modalElement);
+
+  if (modal) modal.hide();
+}
 
 /* =========================================================
    03. THEME MANAGEMENT
@@ -172,48 +260,65 @@ function updateThemeButton(theme) {
  *
  * Backend authentication will be integrated later.
  */
+
 function initializeLoginForm() {
   const loginForm = document.getElementById("loginForm");
 
   if (!loginForm) return;
 
-  loginForm.addEventListener("submit", (event) => {
+  loginForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
-    // Validate required fields
-    if (!loginForm.checkValidity()) {
-      loginForm.reportValidity();
-      return;
-    }
-
-    const username = document.getElementById("loginUsername").value.trim();
+    const identifier = document.getElementById("loginUsername").value.trim();
 
     const password = document.getElementById("loginPassword").value;
 
-    const rememberMe = document.getElementById("rememberMe").checked;
-
-    // Basic empty field validation
-    if (!username || !password) {
-      showMessage("Please enter your username and password.", "warning");
-
+    if (!identifier || !password) {
+      showMessage("Please enter your username/email and password.", "danger");
       return;
     }
 
-    /*
-     * BACKEND INTEGRATION:
-     *
-     * Send the username, password, and rememberMe
-     * value to your authentication API.
-     *
-     * Do not store passwords in localStorage.
-     */
+    try {
+      const user = CodifyStorage.findUser(identifier);
 
-    console.log("Login form submitted.");
+      if (!user) {
+        showMessage(
+          "Account not found. Please check your credentials.",
+          "danger",
+        );
+        return;
+      }
 
-    showMessage(
-      "The login form is ready. Backend authentication has not been connected yet.",
-      "info",
-    );
+      const passwordIsValid = await verifyPassword(password, user);
+
+      if (!passwordIsValid) {
+        showMessage("Incorrect username/email or password.", "danger");
+        return;
+      }
+
+      if (user.status !== "active") {
+        showMessage("This account is currently inactive.", "danger");
+        return;
+      }
+
+      // Create local login session.
+      const sessionSaved = CodifyStorage.saveSession(user);
+
+      if (!sessionSaved) {
+        throw new Error("Unable to create login session.");
+      }
+
+      showMessage("Login successful! Welcome to Codify.", "success");
+
+      // Redirect to the application dashboard.
+      setTimeout(() => {
+        window.location.href = "app.html";
+      }, 700);
+    } catch (error) {
+      console.error("Login error:", error);
+
+      showMessage(error.message || "An error occurred during login.", "danger");
+    }
   });
 }
 
@@ -224,23 +329,15 @@ function initializeLoginForm() {
 /**
  * Initialize the registration form.
  */
+
 function initializeRegistrationForm() {
   const registerForm = document.getElementById("registerForm");
 
   if (!registerForm) return;
 
-  initializeAccountType();
-
-  registerForm.addEventListener("submit", (event) => {
+  registerForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
-    // Validate required fields
-    if (!registerForm.checkValidity()) {
-      registerForm.reportValidity();
-      return;
-    }
-
-    // Get registration information
     const fullName = document.getElementById("registerFullName").value.trim();
 
     const username = document.getElementById("registerUsername").value.trim();
@@ -253,7 +350,7 @@ function initializeRegistrationForm() {
 
     const accountType = document.getElementById("accountType").value;
 
-    // Check required information
+    // Basic validation
     if (
       !fullName ||
       !username ||
@@ -262,70 +359,93 @@ function initializeRegistrationForm() {
       !confirmPassword ||
       !accountType
     ) {
-      showMessage("Please complete all required fields.", "warning");
-
+      showMessage("Please complete all required fields.", "danger");
       return;
     }
 
-    // Check password confirmation
-    if (password !== confirmPassword) {
-      showMessage("Passwords do not match. Please try again.", "danger");
-
-      document.getElementById("confirmPassword").focus();
-
-      return;
-    }
-
-    // Check minimum password length
     if (password.length < 8) {
-      showMessage(
-        "Your password must contain at least 8 characters.",
-        "warning",
-      );
-
+      showMessage("Password must contain at least 8 characters.", "danger");
       return;
     }
 
-    // Validate admin access code field
+    if (password !== confirmPassword) {
+      showMessage("Passwords do not match.", "danger");
+      return;
+    }
+
+    // Validate email format
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(email)) {
+      showMessage("Please enter a valid email address.", "danger");
+      return;
+    }
+
+    // Check administrator access code
     if (accountType === "admin") {
-      const adminCode = document.getElementById("adminAccessCode");
+      const adminCode = document
+        .getElementById("adminAccessCode")
+        ?.value.trim();
 
-      if (!adminCode || !adminCode.value.trim()) {
-        showMessage("Please enter the administrator access code.", "warning");
-
-        adminCode?.focus();
-
+      if (!adminCode || adminCode !== CODIFY_ADMIN_ACCESS_CODE) {
+        showMessage("Invalid administrator access code.", "danger");
         return;
       }
-
-      /*
-       * IMPORTANT:
-       *
-       * The access code must be verified by the backend.
-       * A frontend-only check cannot securely authorize
-       * administrator accounts.
-       */
     }
 
-    /*
-     * BACKEND INTEGRATION:
-     *
-     * Submit registration information to the server.
-     *
-     * The backend must:
-     * 1. Check whether the username already exists.
-     * 2. Check whether the email already exists.
-     * 3. Hash the password securely.
-     * 4. Verify administrator access codes server-side.
-     * 5. Create the account with the appropriate role.
-     */
+    // Prevent duplicate accounts
+    if (isDuplicateAccount(username, email)) {
+      showMessage("Username or email address is already registered.", "danger");
+      return;
+    }
 
-    console.log("Registration form submitted.");
+    try {
+      const { passwordHash, passwordSalt } = await hashPassword(password);
 
-    showMessage(
-      "Registration form validated. Backend account creation has not been connected yet.",
-      "info",
-    );
+      const users = CodifyStorage.getUsers();
+
+      const newUser = {
+        userId: generateUserId(),
+        fullName,
+        username,
+        email,
+        passwordHash,
+        passwordSalt,
+        role: accountType,
+        createdAt: new Date().toISOString(),
+        status: "active",
+      };
+
+      users.push(newUser);
+
+      const saved = CodifyStorage.saveUsers(users);
+
+      if (!saved) {
+        throw new Error("Unable to save the account.");
+      }
+
+      showMessage(
+        "Account created successfully! You can now log in.",
+        "success",
+      );
+
+      registerForm.reset();
+
+      closeAuthModal("registerModal");
+
+      // Open the login modal after registration.
+      setTimeout(() => {
+        const loginModalElement = document.getElementById("loginModal");
+
+        if (loginModalElement && window.bootstrap) {
+          bootstrap.Modal.getOrCreateInstance(loginModalElement).show();
+        }
+      }, 400);
+    } catch (error) {
+      console.error("Registration error:", error);
+
+      showMessage(error.message || "Registration failed.", "danger");
+    }
   });
 }
 
@@ -600,6 +720,65 @@ window.CodifyTheme = {
     );
   },
 };
+
+/* ==========================================
+   ADMIN ACCESS CODE FIELD
+========================================== */
+
+function initializeAdminCodeField() {
+  const accountType = document.getElementById("accountType");
+
+  if (!accountType) return;
+
+  function updateAdminCodeField() {
+    let adminCodeContainer = document.getElementById("adminCodeContainer");
+
+    if (accountType.value === "admin") {
+      if (!adminCodeContainer) {
+        adminCodeContainer = document.createElement("div");
+
+        adminCodeContainer.id = "adminCodeContainer";
+        adminCodeContainer.className = "mb-3";
+
+        adminCodeContainer.innerHTML = `
+                    <label for="adminAccessCode" class="form-label">
+                        Administrator Access Code
+                    </label>
+
+                    <input
+                        type="password"
+                        class="form-control"
+                        id="adminAccessCode"
+                        placeholder="Enter administrator access code"
+                        autocomplete="off"
+                        required
+                    >
+
+                    <small class="text-secondary">
+                        Enter the authorized administrator registration code.
+                    </small>
+                `;
+
+        const confirmPassword = document.getElementById("confirmPassword");
+
+        if (confirmPassword) {
+          confirmPassword
+            .closest(".mb-3")
+            .insertAdjacentElement("afterend", adminCodeContainer);
+        }
+      }
+    } else {
+      if (adminCodeContainer) {
+        adminCodeContainer.remove();
+      }
+    }
+  }
+
+  accountType.addEventListener("change", updateAdminCodeField);
+
+  // Check the initial selection.
+  updateAdminCodeField();
+}
 
 /* =========================================================
    END OF CODIFY PUBLIC WEBSITE SCRIPT

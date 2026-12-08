@@ -2571,6 +2571,52 @@ html[data-theme="light"] * {
   }
 }
 
+/* =========================================
+   PROGRAMMING CATEGORY FILTER
+========================================= */
+
+.category-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 260px;
+  max-width: 100%;
+  margin: 16px 0 22px;
+}
+
+.category-filter label {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.category-filter select {
+  min-height: 42px;
+  color: var(--text-primary);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.category-filter select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+/* Category badge on exercise cards */
+
+.exercise-category {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  color: var(--primary);
+  background: var(--surface-secondary);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
 /* ==================================================
    END OF CODIFY APP STYLESHEET
 ================================================== */

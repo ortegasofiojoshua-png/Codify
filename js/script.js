@@ -1,76 +1,96 @@
-/* =========================================================
-   CODIFY - PUBLIC WEBSITE
-   Main JavaScript: script.js
+// ==========================================================
+// 1. CONFIGURATION
+// ==========================================================
 
-   FEATURES:
-   01. Theme Management (Dark / Light Mode)
-   02. Theme Persistence
-   03. Theme Toggle Button
-   04. Login Form Validation
-   05. Registration Form Validation
-   06. Admin Registration Field
-   07. Modal Navigation
-   08. Mobile Navigation
-   09. Authentication Preparation
-========================================================= */
+const CODIFY_ADMIN_ACCESS_CODE = "2026";
 
-/* =========================================================
-   01. CONFIGURATION
-========================================================= */
+// ==========================================================
+// 2. GENERAL HELPER FUNCTIONS
+// ==========================================================
 
-const Codify = {
-  // Local storage key for theme preference
-  themeKey: "codify-theme",
+function showMessage(message, type = "info") {
+  let messageContainer = document.getElementById("codifyMessage");
 
-  // Default website theme
-  defaultTheme: "dark",
+  if (!messageContainer) {
+    messageContainer = document.createElement("div");
+    messageContainer.id = "codifyMessage";
 
-  // Bootstrap modal IDs
-  loginModal: "loginModal",
-  registerModal: "registerModal",
-};
+    messageContainer.style.position = "fixed";
+    messageContainer.style.top = "20px";
+    messageContainer.style.right = "20px";
+    messageContainer.style.zIndex = "9999";
+    messageContainer.style.maxWidth = "350px";
 
-/* =========================================================
-   02. INITIALIZE WEBSITE
-========================================================= */
+    document.body.appendChild(messageContainer);
+  }
 
-document.addEventListener("DOMContentLoaded", function () {
-  initializeTheme();
-  initializeThemeToggle();
+  const alert = document.createElement("div");
 
-  initializeLoginForm();
-  initializeRegistrationForm();
+  alert.className = `alert alert-${type} shadow`;
+  alert.style.marginBottom = "10px";
+  alert.textContent = message;
 
-  initializeAdminCodeField();
+  messageContainer.appendChild(alert);
 
-  initializeModalNavigation();
-  initializeMobileNavigation();
-  initializeForgotPassword();
-});
+  setTimeout(() => {
+    alert.remove();
+  }, 4000);
+}
 
-/* ==========================================
-   CODIFY AUTHENTICATION HELPERS
-========================================== */
+function closeAuthModal(modalId) {
+  const modalElement = document.getElementById(modalId);
 
-// Change this to your own administrator registration code.
-// This is only a prototype restriction, NOT secure admin authorization.
-const CODIFY_ADMIN_ACCESS_CODE = "ADMIN_2026";
+  if (!modalElement || typeof bootstrap === "undefined") {
+    return;
+  }
 
-// Generate a secure password hash using PBKDF2.
+  const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+  modal.hide();
+}
+
+function openAuthModal(modalId) {
+  const modalElement = document.getElementById(modalId);
+
+  if (!modalElement || typeof bootstrap === "undefined") {
+    return;
+  }
+
+  const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+  modal.show();
+}
+
+function generateUserId() {
+  return (
+    "USR-" +
+    Date.now() +
+    "-" +
+    Math.random().toString(36).substring(2, 8).toUpperCase()
+  );
+}
+
+// ==========================================================
+// 3. PASSWORD HASHING
+// ==========================================================
+
 async function hashPassword(password, salt = null) {
-  if (!window.crypto?.subtle) {
+  if (!window.crypto || !window.crypto.subtle) {
     throw new Error(
-      "Secure password hashing is unavailable. Open Codify using localhost or VS Code Live Server.",
+      "Secure password hashing is unavailable. Please run Codify using Live Server or localhost.",
     );
   }
 
   const encoder = new TextEncoder();
 
-  const actualSalt = salt
-    ? Uint8Array.from(atob(salt), (char) => char.charCodeAt(0))
-    : crypto.getRandomValues(new Uint8Array(16));
+  let saltBytes;
 
-  const keyMaterial = await crypto.subtle.importKey(
+  if (salt) {
+    const binary = atob(salt);
+    saltBytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  } else {
+    saltBytes = window.crypto.getRandomValues(new Uint8Array(16));
+  }
+
+  const keyMaterial = await window.crypto.subtle.importKey(
     "raw",
     encoder.encode(password),
     "PBKDF2",
@@ -78,10 +98,10 @@ async function hashPassword(password, salt = null) {
     ["deriveBits"],
   );
 
-  const derivedBits = await crypto.subtle.deriveBits(
+  const derivedBits = await window.crypto.subtle.deriveBits(
     {
       name: "PBKDF2",
-      salt: actualSalt,
+      salt: saltBytes,
       iterations: 210000,
       hash: "SHA-256",
     },
@@ -89,655 +109,102 @@ async function hashPassword(password, salt = null) {
     256,
   );
 
-  const hashArray = Array.from(new Uint8Array(derivedBits));
+  const hashArray = new Uint8Array(derivedBits);
 
   const passwordHash = btoa(String.fromCharCode(...hashArray));
 
-  const saltString = btoa(String.fromCharCode(...actualSalt));
+  const passwordSalt = btoa(String.fromCharCode(...saltBytes));
 
   return {
     passwordHash,
-    passwordSalt: saltString,
+    passwordSalt,
   };
 }
 
-// Compare a login password with its saved hash.
 async function verifyPassword(password, user) {
   const result = await hashPassword(password, user.passwordSalt);
 
   return result.passwordHash === user.passwordHash;
 }
 
-// Generate a unique local account ID.
-function generateUserId() {
-  return "USR-" + Date.now() + "-" + Math.random().toString(36).substring(2, 8);
-}
+// ==========================================================
+// 4. THEME MANAGEMENT
+// ==========================================================
 
-// Check for duplicate usernames and email addresses.
-function isDuplicateAccount(username, email) {
-  const users = CodifyStorage.getUsers();
-
-  return users.some(
-    (user) =>
-      user.username.toLowerCase() === username.toLowerCase() ||
-      user.email.toLowerCase() === email.toLowerCase(),
-  );
-}
-
-// Close a Bootstrap modal.
-function closeAuthModal(modalId) {
-  const modalElement = document.getElementById(modalId);
-
-  if (!modalElement || !window.bootstrap) return;
-
-  const modal = bootstrap.Modal.getInstance(modalElement);
-
-  if (modal) modal.hide();
-}
-
-/* =========================================================
-   03. THEME MANAGEMENT
-========================================================= */
-
-/**
- * Apply the selected theme to the document.
- * Supports dark and light modes.
- */
-function applyTheme(theme) {
-  const selectedTheme = theme === "light" ? "light" : "dark";
-
-  document.documentElement.setAttribute("data-theme", selectedTheme);
-
-  // Save selected theme
-  try {
-    localStorage.setItem(Codify.themeKey, selectedTheme);
-  } catch (error) {
-    console.warn("Theme preference could not be saved.", error);
-  }
-
-  updateThemeButton(selectedTheme);
-}
-
-/**
- * Load the previously selected theme.
- * Dark mode is the default.
- */
 function initializeTheme() {
-  let savedTheme = Codify.defaultTheme;
-
-  try {
-    savedTheme = localStorage.getItem(Codify.themeKey) || Codify.defaultTheme;
-  } catch (error) {
-    console.warn("Theme preference could not be loaded.", error);
-  }
+  const savedTheme = localStorage.getItem("codify-theme") || "dark";
 
   applyTheme(savedTheme);
+
+  let themeButton = document.getElementById("themeToggle");
+
+  // Create theme button if it does not already exist.
+  if (!themeButton) {
+    const navButtons = document.querySelector(".nav-buttons");
+
+    if (navButtons) {
+      themeButton = document.createElement("button");
+
+      themeButton.id = "themeToggle";
+      themeButton.type = "button";
+      themeButton.className = "btn-theme";
+      themeButton.setAttribute("aria-label", "Toggle theme");
+
+      navButtons.prepend(themeButton);
+    }
+  }
+
+  if (themeButton) {
+    updateThemeButton(themeButton);
+
+    themeButton.addEventListener("click", function () {
+      const currentTheme =
+        document.documentElement.getAttribute("data-theme") || "dark";
+
+      const newTheme = currentTheme === "dark" ? "light" : "dark";
+
+      applyTheme(newTheme);
+      updateThemeButton(themeButton);
+    });
+  }
+
+  // Make theme functions accessible to other scripts.
+  window.CodifyTheme = {
+    apply: applyTheme,
+    get: () => document.documentElement.getAttribute("data-theme") || "dark",
+  };
 }
 
-/**
- * Create the theme toggle button.
- *
- * The button is inserted automatically into
- * the existing navigation bar.
- */
-function initializeThemeToggle() {
-  const navButtons = document.querySelector(".nav-buttons");
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  document.body.setAttribute("data-theme", theme);
 
-  if (!navButtons) return;
-
-  // Avoid creating duplicate buttons
-  if (document.getElementById("themeToggle")) return;
-
-  const themeButton = document.createElement("button");
-
-  themeButton.type = "button";
-  themeButton.id = "themeToggle";
-  themeButton.className = "btn btn-theme";
-
-  themeButton.setAttribute("aria-label", "Switch website theme");
-
-  themeButton.setAttribute("title", "Switch Dark / Light Mode");
-
-  themeButton.innerHTML = `
-        <i class="bi bi-sun-fill"></i>
-    `;
-
-  // Insert before the login button
-  navButtons.insertBefore(themeButton, navButtons.firstChild);
-
-  themeButton.addEventListener("click", toggleTheme);
-
-  updateThemeButton(document.documentElement.getAttribute("data-theme"));
+  localStorage.setItem("codify-theme", theme);
 }
 
-/**
- * Switch between dark and light themes.
- */
-function toggleTheme() {
-  const currentTheme = document.documentElement.getAttribute("data-theme");
+function updateThemeButton(button) {
+  const currentTheme =
+    document.documentElement.getAttribute("data-theme") || "dark";
 
-  const newTheme = currentTheme === "dark" ? "light" : "dark";
-
-  applyTheme(newTheme);
-}
-
-/**
- * Update the theme toggle icon.
- *
- * Dark mode displays a sun icon.
- * Light mode displays a moon icon.
- */
-function updateThemeButton(theme) {
-  const themeButton = document.getElementById("themeToggle");
-
-  if (!themeButton) return;
-
-  if (theme === "dark") {
-    themeButton.innerHTML = `
-            <i class="bi bi-sun-fill"></i>
-        `;
-
-    themeButton.setAttribute("aria-label", "Switch to light mode");
-
-    themeButton.setAttribute("title", "Switch to Light Mode");
+  if (currentTheme === "dark") {
+    button.innerHTML = '<i class="bi bi-sun"></i>';
+    button.title = "Switch to Light Mode";
   } else {
-    themeButton.innerHTML = `
-            <i class="bi bi-moon-fill"></i>
-        `;
-
-    themeButton.setAttribute("aria-label", "Switch to dark mode");
-
-    themeButton.setAttribute("title", "Switch to Dark Mode");
+    button.innerHTML = '<i class="bi bi-moon-stars"></i>';
+    button.title = "Switch to Dark Mode";
   }
 }
 
-/* =========================================================
-   04. LOGIN FORM
-========================================================= */
-
-/**
- * Initialize the login form.
- *
- * Backend authentication will be integrated later.
- */
-
-function initializeLoginForm() {
-  const loginForm = document.getElementById("loginForm");
-
-  if (!loginForm) return;
-
-  loginForm.addEventListener("submit", async function (event) {
-    event.preventDefault();
-
-    const identifier = document.getElementById("loginUsername").value.trim();
-
-    const password = document.getElementById("loginPassword").value;
-
-    if (!identifier || !password) {
-      showMessage("Please enter your username/email and password.", "danger");
-      return;
-    }
-
-    try {
-      const user = CodifyStorage.findUser(identifier);
-
-      if (!user) {
-        showMessage(
-          "Account not found. Please check your credentials.",
-          "danger",
-        );
-        return;
-      }
-
-      const passwordIsValid = await verifyPassword(password, user);
-
-      if (!passwordIsValid) {
-        showMessage("Incorrect username/email or password.", "danger");
-        return;
-      }
-
-      if (user.status !== "active") {
-        showMessage("This account is currently inactive.", "danger");
-        return;
-      }
-
-      // Create local login session.
-      const sessionSaved = CodifyStorage.saveSession(user);
-
-      if (!sessionSaved) {
-        throw new Error("Unable to create login session.");
-      }
-
-      showMessage("Login successful! Welcome to Codify.", "success");
-
-      // Redirect to the application dashboard.
-      setTimeout(() => {
-        window.location.href = "app.html";
-      }, 700);
-    } catch (error) {
-      console.error("Login error:", error);
-
-      showMessage(error.message || "An error occurred during login.", "danger");
-    }
-  });
-}
-
-/* =========================================================
-   05. REGISTRATION FORM
-========================================================= */
-
-/**
- * Initialize the registration form.
- */
-
-function initializeRegistrationForm() {
-  const registerForm = document.getElementById("registerForm");
-
-  if (!registerForm) return;
-
-  registerForm.addEventListener("submit", async function (event) {
-    event.preventDefault();
-
-    const fullName = document.getElementById("registerFullName").value.trim();
-
-    const username = document.getElementById("registerUsername").value.trim();
-
-    const email = document.getElementById("registerEmail").value.trim();
-
-    const password = document.getElementById("registerPassword").value;
-
-    const confirmPassword = document.getElementById("confirmPassword").value;
-
-    const accountType = document.getElementById("accountType").value;
-
-    // Basic validation
-    if (
-      !fullName ||
-      !username ||
-      !email ||
-      !password ||
-      !confirmPassword ||
-      !accountType
-    ) {
-      showMessage("Please complete all required fields.", "danger");
-      return;
-    }
-
-    if (password.length < 8) {
-      showMessage("Password must contain at least 8 characters.", "danger");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      showMessage("Passwords do not match.", "danger");
-      return;
-    }
-
-    // Validate email format
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailPattern.test(email)) {
-      showMessage("Please enter a valid email address.", "danger");
-      return;
-    }
-
-    // Check administrator access code
-    if (accountType === "admin") {
-      const adminCode = document
-        .getElementById("adminAccessCode")
-        ?.value.trim();
-
-      if (!adminCode || adminCode !== CODIFY_ADMIN_ACCESS_CODE) {
-        showMessage("Invalid administrator access code.", "danger");
-        return;
-      }
-    }
-
-    // Prevent duplicate accounts
-    if (isDuplicateAccount(username, email)) {
-      showMessage("Username or email address is already registered.", "danger");
-      return;
-    }
-
-    try {
-      const { passwordHash, passwordSalt } = await hashPassword(password);
-
-      const users = CodifyStorage.getUsers();
-
-      const newUser = {
-        userId: generateUserId(),
-        fullName,
-        username,
-        email,
-        passwordHash,
-        passwordSalt,
-        role: accountType,
-        createdAt: new Date().toISOString(),
-        status: "active",
-      };
-
-      users.push(newUser);
-
-      const saved = CodifyStorage.saveUsers(users);
-
-      if (!saved) {
-        throw new Error("Unable to save the account.");
-      }
-
-      // Account successfully created.
-      // Automatically log the user in.
-
-      registerForm.reset();
-
-      // Create an authenticated local session.
-      const sessionSaved = CodifyStorage.saveSession(newUser);
-
-      if (!sessionSaved) {
-        throw new Error(
-          "Account created, but login session could not be saved.",
-        );
-      }
-
-      showMessage(
-        "Account created successfully! Welcome to Codify.",
-        "success",
-      );
-
-      // Close registration modal.
-      closeAuthModal("registerModal");
-
-      // Redirect directly to the dashboard.
-      setTimeout(() => {
-        window.location.href = "app.html";
-      }, 700);
-    } catch (error) {
-      console.error("Registration error:", error);
-
-      showMessage(error.message || "Registration failed.", "danger");
-    }
-  });
-}
-
-/* =========================================================
-   06. ACCOUNT TYPE SELECTION
-========================================================= */
-
-/**
- * Display the administrator access code field
- * when the user selects Administrator.
- */
-function initializeAccountType() {
-  const accountType = document.getElementById("accountType");
-
-  const registerPassword = document.getElementById("confirmPassword");
-
-  if (!accountType || !registerPassword) return;
-
-  accountType.addEventListener("change", () => {
-    const selectedType = accountType.value;
-
-    const existingAdminField = document.getElementById("adminCodeContainer");
-
-    // Remove existing field
-    if (existingAdminField) {
-      existingAdminField.remove();
-    }
-
-    // Only display for administrator accounts
-    if (selectedType === "admin") {
-      const adminContainer = document.createElement("div");
-
-      adminContainer.id = "adminCodeContainer";
-      adminContainer.className = "mb-3";
-
-      adminContainer.innerHTML = `
-
-                <label for="adminAccessCode" class="form-label">
-                    Administrator Access Code
-                </label>
-
-                <input
-                    type="password"
-                    class="form-control"
-                    id="adminAccessCode"
-                    name="adminAccessCode"
-                    placeholder="Enter administrator access code"
-                    autocomplete="off"
-                    required
-                >
-
-                <small style="
-                    display: block;
-                    margin-top: 8px;
-                    color: var(--text-muted);
-                    font-size: 11px;
-                ">
-                    Administrator registration requires authorization.
-                </small>
-
-            `;
-
-      // Insert after password confirmation
-      registerPassword.parentElement.after(adminContainer);
-    }
-  });
-}
-
-/* =========================================================
-   07. MODAL NAVIGATION
-========================================================= */
-
-/**
- * Handle switching between login and registration modals.
- *
- * Prevents both modals from overlapping.
- */
-function initializeModalNavigation() {
-  const modalLinks = document.querySelectorAll(
-    '[data-bs-target="#loginModal"], ' + '[data-bs-target="#registerModal"]',
-  );
-
-  modalLinks.forEach((link) => {
-    link.addEventListener("click", (event) => {
-      const currentModal = link.closest(".modal");
-
-      if (!currentModal) return;
-
-      event.preventDefault();
-
-      const targetSelector = link.getAttribute("data-bs-target");
-
-      const targetModalElement = document.querySelector(targetSelector);
-
-      if (!targetModalElement) return;
-
-      const currentInstance = bootstrap.Modal.getInstance(currentModal);
-
-      if (currentInstance) {
-        currentModal.addEventListener(
-          "hidden.bs.modal",
-          () => {
-            const targetInstance =
-              bootstrap.Modal.getOrCreateInstance(targetModalElement);
-
-            targetInstance.show();
-          },
-          { once: true },
-        );
-
-        currentInstance.hide();
-      } else {
-        const targetInstance =
-          bootstrap.Modal.getOrCreateInstance(targetModalElement);
-
-        targetInstance.show();
-      }
-    });
-  });
-}
-
-/* =========================================================
-   08. MOBILE NAVIGATION
-========================================================= */
-
-/**
- * Automatically close the mobile navigation menu
- * after clicking a navigation link.
- */
-function initializeMobileNavigation() {
-  const navbarCollapse = document.getElementById("mainNavbar");
-
-  if (!navbarCollapse) return;
-
-  const navigationLinks = navbarCollapse.querySelectorAll(".nav-link");
-
-  navigationLinks.forEach((link) => {
-    link.addEventListener("click", () => {
-      if (navbarCollapse.classList.contains("show")) {
-        const collapseInstance =
-          bootstrap.Collapse.getOrCreateInstance(navbarCollapse);
-
-        collapseInstance.hide();
-      }
-    });
-  });
-}
-
-/* =========================================================
-   09. FORGOT PASSWORD
-========================================================= */
-
-/**
- * Temporary forgot password handler.
- * Password recovery will be implemented with the backend.
- */
-function initializeForgotPassword() {
-  const forgotPasswordLink = document.querySelector(
-    "#loginModal .auth-link[href='#']",
-  );
-
-  if (!forgotPasswordLink) return;
-
-  // Only target the Forgot Password link
-  if (
-    !forgotPasswordLink.textContent.toLowerCase().includes("forgot password")
-  ) {
-    return;
-  }
-
-  forgotPasswordLink.addEventListener("click", (event) => {
-    event.preventDefault();
-
-    showMessage(
-      "Password recovery will be available after backend integration.",
-      "info",
-    );
-  });
-}
-
-/* =========================================================
-   10. MESSAGE NOTIFICATION
-========================================================= */
-
-/**
- * Display a Bootstrap alert for user feedback.
- *
- * Types:
- * success
- * danger
- * warning
- * info
- */
-function showMessage(message, type = "info") {
-  // Remove previous notifications
-  const existingAlert = document.getElementById("codifyNotification");
-
-  if (existingAlert) {
-    existingAlert.remove();
-  }
-
-  const notification = document.createElement("div");
-
-  notification.id = "codifyNotification";
-
-  notification.className = `alert alert-${type} alert-dismissible fade show`;
-
-  notification.setAttribute("role", "alert");
-
-  notification.style.cssText = `
-        position: fixed;
-        top: 95px;
-        right: 25px;
-        z-index: 2000;
-        width: min(380px, calc(100% - 40px));
-        box-shadow: var(--shadow-md);
-        font-size: 13px;
-        border-radius: 10px;
-        animation: codifyNotificationIn 0.3s ease;
-    `;
-
-  notification.innerHTML = `
-
-        <div class="d-flex align-items-center gap-2">
-
-            <i class="bi bi-info-circle-fill"></i>
-
-            <span class="flex-grow-1"></span>
-
-        </div>
-
-        <button
-            type="button"
-            class="btn-close"
-            data-bs-dismiss="alert"
-            aria-label="Close">
-        </button>
-
-    `;
-
-  notification.querySelector("span").textContent = message;
-
-  document.body.appendChild(notification);
-
-  // Automatically remove notification after 5 seconds
-  setTimeout(() => {
-    if (notification.isConnected) {
-      const alertInstance = bootstrap.Alert.getOrCreateInstance(notification);
-
-      alertInstance.close();
-    }
-  }, 5000);
-}
-
-/* =========================================================
-   11. THEME INITIALIZATION FOR PAGE NAVIGATION
-========================================================= */
-
-/**
- * Expose theme functionality for other scripts.
- *
- * This allows app.js to use the same theme system.
- */
-window.CodifyTheme = {
-  apply: applyTheme,
-
-  toggle: toggleTheme,
-
-  getCurrent: () => {
-    return (
-      document.documentElement.getAttribute("data-theme") || Codify.defaultTheme
-    );
-  },
-};
-
-/* ==========================================
-   ADMIN ACCESS CODE FIELD
-========================================== */
+// ==========================================================
+// 5. ADMINISTRATOR REGISTRATION FIELD
+// ==========================================================
 
 function initializeAdminCodeField() {
   const accountType = document.getElementById("accountType");
 
-  if (!accountType) return;
+  if (!accountType) {
+    return;
+  }
 
   function updateAdminCodeField() {
     let adminCodeContainer = document.getElementById("adminCodeContainer");
@@ -771,9 +238,11 @@ function initializeAdminCodeField() {
         const confirmPassword = document.getElementById("confirmPassword");
 
         if (confirmPassword) {
-          confirmPassword
-            .closest(".mb-3")
-            .insertAdjacentElement("afterend", adminCodeContainer);
+          const parent = confirmPassword.closest(".mb-3");
+
+          if (parent) {
+            parent.insertAdjacentElement("afterend", adminCodeContainer);
+          }
         }
       }
     } else {
@@ -785,10 +254,376 @@ function initializeAdminCodeField() {
 
   accountType.addEventListener("change", updateAdminCodeField);
 
-  // Check the initial selection.
   updateAdminCodeField();
 }
 
-/* =========================================================
-   END OF CODIFY PUBLIC WEBSITE SCRIPT
-========================================================= */
+// ==========================================================
+// 6. ACCOUNT VALIDATION
+// ==========================================================
+
+function isDuplicateAccount(username, email) {
+  const users = CodifyStorage.getUsers();
+
+  const normalizedUsername = username.trim().toLowerCase();
+  const normalizedEmail = email.trim().toLowerCase();
+
+  return users.some((user) => {
+    const existingUsername = String(user.username || "")
+      .trim()
+      .toLowerCase();
+    const existingEmail = String(user.email || "")
+      .trim()
+      .toLowerCase();
+
+    return (
+      existingUsername === normalizedUsername ||
+      existingEmail === normalizedEmail
+    );
+  });
+}
+
+// ==========================================================
+// 7. USER REGISTRATION
+// ==========================================================
+
+function initializeRegistrationForm() {
+  const registerForm = document.getElementById("registerForm");
+
+  if (!registerForm) {
+    return;
+  }
+
+  registerForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    const fullName = document.getElementById("registerFullName").value.trim();
+
+    const username = document.getElementById("registerUsername").value.trim();
+
+    const email = document.getElementById("registerEmail").value.trim();
+
+    const password = document.getElementById("registerPassword").value;
+
+    const confirmPassword = document.getElementById("confirmPassword").value;
+
+    const accountType = document.getElementById("accountType").value;
+
+    const adminCodeInput = document.getElementById("adminAccessCode");
+
+    const adminCode = adminCodeInput ? adminCodeInput.value.trim() : "";
+
+    // Check required fields.
+    if (
+      !fullName ||
+      !username ||
+      !email ||
+      !password ||
+      !confirmPassword ||
+      !accountType
+    ) {
+      showMessage("Please complete all required fields.", "warning");
+      return;
+    }
+
+    // Validate email.
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(email)) {
+      showMessage("Please enter a valid email address.", "warning");
+      return;
+    }
+
+    // Validate password length.
+    if (password.length < 8) {
+      showMessage("Password must contain at least 8 characters.", "warning");
+      return;
+    }
+
+    // Confirm password.
+    if (password !== confirmPassword) {
+      showMessage("Passwords do not match.", "danger");
+      return;
+    }
+
+    // Validate account type.
+    if (!["student", "admin"].includes(accountType)) {
+      showMessage("Please select a valid account type.", "warning");
+      return;
+    }
+
+    // Administrator verification.
+    if (accountType === "admin") {
+      if (!adminCode) {
+        showMessage("Please enter the administrator access code.", "warning");
+        return;
+      }
+
+      if (adminCode !== CODIFY_ADMIN_ACCESS_CODE) {
+        showMessage("Invalid administrator access code.", "danger");
+        return;
+      }
+    }
+
+    // Check duplicate username or email.
+    if (isDuplicateAccount(username, email)) {
+      showMessage("Username or email is already registered.", "warning");
+      return;
+    }
+
+    const submitButton = registerForm.querySelector('button[type="submit"]');
+
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Creating Account...";
+    }
+
+    try {
+      // Hash password before saving.
+      const passwordData = await hashPassword(password);
+
+      const newUser = {
+        userId: generateUserId(),
+        fullName: fullName,
+        username: username,
+        email: email,
+
+        passwordHash: passwordData.passwordHash,
+        passwordSalt: passwordData.passwordSalt,
+
+        role: accountType,
+        createdAt: new Date().toISOString(),
+        status: "active",
+      };
+
+      // Save the new account.
+      const users = CodifyStorage.getUsers();
+
+      users.push(newUser);
+
+      const saved = CodifyStorage.saveUsers(users);
+
+      if (!saved) {
+        throw new Error("Unable to save your account.");
+      }
+
+      // Clear registration form.
+      registerForm.reset();
+
+      // Remove administrator code field.
+      const adminContainer = document.getElementById("adminCodeContainer");
+
+      if (adminContainer) {
+        adminContainer.remove();
+      }
+
+      // Display success message.
+      showMessage(
+        "Account created successfully! Please log in to continue.",
+        "success",
+      );
+
+      // Close registration modal.
+      closeAuthModal("registerModal");
+
+      // Open login modal.
+      setTimeout(() => {
+        openAuthModal("loginModal");
+      }, 500);
+    } catch (error) {
+      console.error("Registration error:", error);
+
+      showMessage(
+        error.message || "Something went wrong during registration.",
+        "danger",
+      );
+    } finally {
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = "Create Account";
+      }
+    }
+  });
+}
+
+// ==========================================================
+// 8. USER LOGIN
+// ==========================================================
+
+function initializeLoginForm() {
+  const loginForm = document.getElementById("loginForm");
+
+  if (!loginForm) {
+    return;
+  }
+
+  loginForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    const identifier = document.getElementById("loginUsername").value.trim();
+
+    const password = document.getElementById("loginPassword").value;
+
+    if (!identifier || !password) {
+      showMessage("Please enter your username/email and password.", "warning");
+      return;
+    }
+
+    const submitButton = loginForm.querySelector('button[type="submit"]');
+
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Logging In...";
+    }
+
+    try {
+      // Find account.
+      const user = CodifyStorage.findUser(identifier);
+
+      if (!user) {
+        showMessage(
+          "Account not found. Please check your login details.",
+          "danger",
+        );
+        return;
+      }
+
+      // Check account status.
+      if (user.status !== "active") {
+        showMessage("This account is currently inactive.", "danger");
+        return;
+      }
+
+      // Verify password.
+      const passwordIsValid = await verifyPassword(password, user);
+
+      if (!passwordIsValid) {
+        showMessage("Incorrect password. Please try again.", "danger");
+        return;
+      }
+
+      // Save login session.
+      const sessionSaved = CodifyStorage.saveSession(user);
+
+      if (!sessionSaved) {
+        throw new Error("Unable to create login session.");
+      }
+
+      // Clear login form.
+      loginForm.reset();
+
+      showMessage("Login successful! Welcome to Codify.", "success");
+
+      // Redirect to dashboard.
+      setTimeout(() => {
+        window.location.href = "app.html";
+      }, 500);
+    } catch (error) {
+      console.error("Login error:", error);
+
+      showMessage(
+        error.message || "An error occurred while logging in.",
+        "danger",
+      );
+    } finally {
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = "Login";
+      }
+    }
+  });
+}
+
+// ==========================================================
+// 9. MODAL SWITCHING
+// ==========================================================
+
+function initializeModalSwitching() {
+  // Open registration modal from login modal.
+  document.querySelectorAll("[data-open-register]").forEach((button) => {
+    button.addEventListener("click", function (event) {
+      event.preventDefault();
+
+      closeAuthModal("loginModal");
+
+      setTimeout(() => {
+        openAuthModal("registerModal");
+      }, 300);
+    });
+  });
+
+  // Open login modal from registration modal.
+  document.querySelectorAll("[data-open-login]").forEach((button) => {
+    button.addEventListener("click", function (event) {
+      event.preventDefault();
+
+      closeAuthModal("registerModal");
+
+      setTimeout(() => {
+        openAuthModal("loginModal");
+      }, 300);
+    });
+  });
+}
+
+// ==========================================================
+// 10. FORGOT PASSWORD
+// ==========================================================
+
+function initializeForgotPassword() {
+  const forgotPasswordLink = document.getElementById("forgotPassword");
+
+  if (!forgotPasswordLink) {
+    return;
+  }
+
+  forgotPasswordLink.addEventListener("click", function (event) {
+    event.preventDefault();
+
+    showMessage(
+      "Password recovery is not available yet. Please contact the administrator.",
+      "info",
+    );
+  });
+}
+
+// ==========================================================
+// 11. MOBILE NAVIGATION
+// ==========================================================
+
+function initializeMobileNavigation() {
+  const menuToggle = document.getElementById("menuToggle");
+  const navbar = document.querySelector(".navbar-collapse");
+
+  if (!menuToggle || !navbar) {
+    return;
+  }
+
+  menuToggle.addEventListener("click", function () {
+    navbar.classList.toggle("show");
+  });
+}
+
+// ==========================================================
+// 12. INITIALIZE ALL FUNCTIONS
+// ==========================================================
+
+document.addEventListener("DOMContentLoaded", function () {
+  console.log("Codify initialized successfully.");
+
+  // Initialize theme.
+  initializeTheme();
+
+  // Initialize registration.
+  initializeAdminCodeField();
+  initializeRegistrationForm();
+
+  // Initialize login.
+  initializeLoginForm();
+
+  // Initialize modal switching.
+  initializeModalSwitching();
+
+  // Initialize other interactions.
+  initializeForgotPassword();
+  initializeMobileNavigation();
+});

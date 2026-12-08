@@ -1,13 +1,22 @@
 /*
-==================================================
+==========================================================
  CODIFY - LOCAL STORAGE MANAGER
  File: storage.js
- Description: Handles local application data.
-==================================================
+
+ FEATURES:
+ 1. User and session management
+ 2. Exercise library management
+ 3. Student progress management
+ 4. Submission history management
+ 5. Theme preference storage
+==========================================================
 */
 
 const CodifyStorage = (() => {
-  // Storage keys
+  // ======================================================
+  // 1. STORAGE KEYS
+  // ======================================================
+
   const KEYS = {
     USERS: "codify_users",
     SESSION: "codify_session",
@@ -17,7 +26,10 @@ const CodifyStorage = (() => {
     THEME: "codify-theme",
   };
 
-  // Retrieve stored data
+  // ======================================================
+  // 2. GENERAL STORAGE FUNCTIONS
+  // ======================================================
+
   function get(key) {
     try {
       const data = localStorage.getItem(key);
@@ -28,7 +40,6 @@ const CodifyStorage = (() => {
     }
   }
 
-  // Save data
   function set(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
@@ -39,35 +50,44 @@ const CodifyStorage = (() => {
     }
   }
 
-  // Remove data
   function remove(key) {
     localStorage.removeItem(key);
   }
 
-  // Retrieve all registered users
+  // ======================================================
+  // 3. USER MANAGEMENT
+  // ======================================================
+
   function getUsers() {
-    return get(KEYS.USERS) || [];
+    const users = get(KEYS.USERS);
+    return Array.isArray(users) ? users : [];
   }
 
-  // Save registered users
   function saveUsers(users) {
     return set(KEYS.USERS, users);
   }
 
-  // Find account by username or email
   function findUser(identifier) {
-    const users = getUsers();
+    const normalizedIdentifier = String(identifier || "")
+      .trim()
+      .toLowerCase();
 
     return (
-      users.find(
-        (user) =>
-          user.username.toLowerCase() === identifier.toLowerCase() ||
-          user.email.toLowerCase() === identifier.toLowerCase(),
-      ) || null
+      getUsers().find((user) => {
+        const username = String(user.username || "").toLowerCase();
+        const email = String(user.email || "").toLowerCase();
+
+        return (
+          username === normalizedIdentifier || email === normalizedIdentifier
+        );
+      }) || null
     );
   }
 
-  // Save current session
+  // ======================================================
+  // 4. SESSION MANAGEMENT
+  // ======================================================
+
   function saveSession(user) {
     return set(KEYS.SESSION, {
       userId: user.userId,
@@ -77,27 +97,115 @@ const CodifyStorage = (() => {
     });
   }
 
-  // Get current session
   function getSession() {
     return get(KEYS.SESSION);
   }
 
-  // Clear current session
   function clearSession() {
     remove(KEYS.SESSION);
   }
 
-  // Export storage functions
+  // ======================================================
+  // 5. EXERCISE MANAGEMENT
+  // ======================================================
+
+  function getExercises() {
+    const exercises = get(KEYS.EXERCISES);
+    return Array.isArray(exercises) ? exercises : [];
+  }
+
+  function saveExercises(exercises) {
+    return set(KEYS.EXERCISES, exercises);
+  }
+
+  function getExerciseById(exerciseId) {
+    return (
+      getExercises().find((exercise) => exercise.id === exerciseId) || null
+    );
+  }
+
+  // ======================================================
+  // 6. STUDENT PROGRESS
+  // ======================================================
+
+  function getProgress() {
+    const progress = get(KEYS.PROGRESS);
+    return progress && typeof progress === "object" ? progress : {};
+  }
+
+  function saveProgress(progress) {
+    return set(KEYS.PROGRESS, progress);
+  }
+
+  function getUserProgress(userId) {
+    const progress = getProgress();
+    return (
+      progress[userId] || {
+        completedExercises: [],
+        points: 0,
+        lastActivityDate: null,
+      }
+    );
+  }
+
+  function updateUserProgress(userId, userProgress) {
+    const progress = getProgress();
+    progress[userId] = userProgress;
+
+    return saveProgress(progress);
+  }
+
+  // ======================================================
+  // 7. SUBMISSION MANAGEMENT
+  // ======================================================
+
+  function getSubmissions() {
+    const submissions = get(KEYS.SUBMISSIONS);
+    return Array.isArray(submissions) ? submissions : [];
+  }
+
+  function saveSubmissions(submissions) {
+    return set(KEYS.SUBMISSIONS, submissions);
+  }
+
+  function addSubmission(submission) {
+    const submissions = getSubmissions();
+
+    submissions.push(submission);
+
+    return saveSubmissions(submissions);
+  }
+
+  // ======================================================
+  // 8. EXPORT FUNCTIONS
+  // ======================================================
+
   return {
     KEYS,
+
     get,
     set,
     remove,
+
     getUsers,
     saveUsers,
     findUser,
+
     saveSession,
     getSession,
     clearSession,
+
+    getExercises,
+    saveExercises,
+    getExerciseById,
+
+    getProgress,
+    saveProgress,
+    getUserProgress,
+    updateUserProgress,
+
+    getSubmissions,
+    saveSubmissions,
+    addSubmission,
   };
 })();

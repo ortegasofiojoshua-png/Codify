@@ -10,6 +10,8 @@
  4. Program output and error handling
  5. Exercise answer checking
  6. Submission history integration
+ 7. Student progress and points integration
+ 8. Duplicate execution prevention
 ==========================================================
 */
 
@@ -20,24 +22,20 @@ const CodifyCodeRunner = (() => {
 
   const CONFIG = {
     API_URL: "https://ce.judge0.com",
-
-    // Maximum number of result checks
     MAX_POLL_ATTEMPTS: 25,
-
-    // Time between result checks
     POLL_INTERVAL: 1000,
-
-    // Execution limits
     CPU_TIME_LIMIT: 2,
     MEMORY_LIMIT: 128000,
   };
 
-  // Judge0 language IDs
   const LANGUAGE_IDS = {
     c: 50,
     java: 62,
     javascript: 63,
   };
+
+  // Prevent simultaneous executions
+  let isExecuting = false;
 
   // =========================================
   // 2. DOM ELEMENTS
@@ -88,10 +86,10 @@ const CodifyCodeRunner = (() => {
 
     if (loading) {
       button.innerHTML = `
-                <span class="spinner-border spinner-border-sm me-2"
-                    role="status"></span>
-                Processing...
-            `;
+        <span class="spinner-border spinner-border-sm me-2"
+          role="status"></span>
+        Processing...
+      `;
     } else {
       button.innerHTML = originalText;
     }
@@ -118,16 +116,13 @@ const CodifyCodeRunner = (() => {
       `${CONFIG.API_URL}/submissions/?base64_encoded=false&wait=false`,
       {
         method: "POST",
-
         headers: {
           "Content-Type": "application/json",
         },
-
         body: JSON.stringify({
           source_code: sourceCode,
           language_id: languageId,
           stdin: stdin || "",
-
           cpu_time_limit: CONFIG.CPU_TIME_LIMIT,
           memory_limit: CONFIG.MEMORY_LIMIT,
         }),
@@ -139,10 +134,9 @@ const CodifyCodeRunner = (() => {
 
       try {
         const errorData = await response.json();
-
         errorMessage = errorData.error || errorData.message || errorMessage;
       } catch (error) {
-        // Keep the default error message
+        // Keep default error message
       }
 
       throw new Error(errorMessage);
@@ -196,7 +190,6 @@ const CodifyCodeRunner = (() => {
       await new Promise((resolve) => setTimeout(resolve, CONFIG.POLL_INTERVAL));
 
       const result = await getSubmissionResult(token);
-
       const statusId = result.status?.id;
 
       // 1 = In Queue
@@ -268,7 +261,19 @@ const CodifyCodeRunner = (() => {
     const runButton = getRunButton();
     const submitButton = getSubmitButton();
 
+    // Prevent simultaneous executions
+    if (isExecuting) {
+      return null;
+    }
+
+    if (!data || !data.exercise) {
+      displayOutput("Unable to identify the current exercise.", "error");
+      return null;
+    }
+
     const activeButton = isSubmission ? submitButton : runButton;
+
+    const inactiveButton = isSubmission ? runButton : submitButton;
 
     const originalText = isSubmission
       ? '<i class="bi bi-check-circle me-1"></i> Submit Answer'
@@ -288,6 +293,7 @@ const CodifyCodeRunner = (() => {
       return null;
     }
 
+    // Check source code
     if (!data.sourceCode || !data.sourceCode.trim()) {
       displayOutput(
         "Please write some code before running your program.",
@@ -297,7 +303,15 @@ const CodifyCodeRunner = (() => {
       return null;
     }
 
+    // Lock execution
+    isExecuting = true;
+
     try {
+      // Disable both buttons
+      if (inactiveButton) {
+        inactiveButton.disabled = true;
+      }
+
       setButtonLoading(activeButton, true, originalText);
 
       displayOutput(
@@ -338,7 +352,15 @@ const CodifyCodeRunner = (() => {
 
       return null;
     } finally {
+      // Restore button states
       setButtonLoading(activeButton, false, originalText);
+
+      if (inactiveButton) {
+        inactiveButton.disabled = false;
+      }
+
+      // Release execution lock
+      isExecuting = false;
     }
   }
 
@@ -354,14 +376,6 @@ const CodifyCodeRunner = (() => {
 
   // =========================================
   // 12. SAVE SUBMISSION
-  // =========================================
-
-  // =========================================
-  // SAVE SUBMISSION AND UPDATE STUDENT PROGRESS
-  // =========================================
-
-  // =========================================
-  // SAVE SUBMISSION AND UPDATE STUDENT PROGRESS
   // =========================================
 
   function saveSubmission(exercise, result, isCorrect) {
@@ -438,7 +452,7 @@ const CodifyCodeRunner = (() => {
 
     if (!result) return;
 
-    // Judge0 status 3 means the program executed successfully.
+    // Judge0 status 3 = Accepted / Successful
     if (result.status?.id !== 3) {
       displayOutput(
         formatResult(result) +
@@ -452,6 +466,7 @@ const CodifyCodeRunner = (() => {
 
     const expectedOutput = data.exercise.expectedOutput;
 
+    // Check expected output
     if (
       expectedOutput === undefined ||
       expectedOutput === null ||
@@ -468,19 +483,31 @@ const CodifyCodeRunner = (() => {
     }
 
     const actualOutput = normalizeOutput(result.stdout);
+
     const correctOutput = normalizeOutput(expectedOutput);
 
     const isCorrect = actualOutput === correctOutput;
 
-    saveSubmission(data.exercise, result, isCorrect);
+    // Save submission and progress
+    const record = saveSubmission(data.exercise, result, isCorrect);
 
     if (isCorrect) {
-      displayOutput(
+      let successMessage =
         formatResult(result) +
-          "\n\nCORRECT ANSWER!\n" +
-          "Your solution passed the expected-output check.",
-        "success",
-      );
+        "\n\nCORRECT ANSWER!\n" +
+        "Your solution passed the expected-output check.";
+
+      if (record) {
+        if (record.completedNow) {
+          successMessage += `\n\nYou earned ${record.pointsEarned} points!`;
+        } else if (record.alreadyCompleted) {
+          successMessage +=
+            "\n\nYou have already completed this exercise. " +
+            "No additional points were awarded.";
+        }
+      }
+
+      displayOutput(successMessage, "success");
     } else {
       displayOutput(
         formatResult(result) +

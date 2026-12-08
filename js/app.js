@@ -12,9 +12,11 @@
  6. Responsive sidebar navigation
  7. Exercise library and difficulty filters
  8. Programming language filters
- 9. Exercise details modal
- 10. Dashboard statistics and progress
- 11. Recent activity and achievements
+ 9. Fullscreen exercise details modal
+ 10. Monaco Editor initialization and theme support
+ 11. Dashboard statistics and progress
+ 12. Recent activity and achievements
+ 13. Administrator exercise management
 ==========================================================
 */
 
@@ -27,6 +29,7 @@ document.addEventListener("DOMContentLoaded", initializeApp);
 let currentCodifyUser = null;
 let activeDifficultyFilter = "all";
 let activeLanguageFilter = "all";
+let activeCategoryFilter = "all";
 
 // ==========================================================
 // MONACO EDITOR CONFIGURATION
@@ -40,7 +43,7 @@ const MONACO_CDN_BASE =
 
 // Load Monaco Editor
 function loadMonacoEditor() {
-  if (window.monaco) {
+  if (window.monaco && window.monaco.editor) {
     return Promise.resolve(window.monaco);
   }
 
@@ -49,9 +52,14 @@ function loadMonacoEditor() {
   }
 
   if (typeof window.require !== "function") {
-    return Promise.reject(new Error("Monaco Editor loader was not found."));
+    return Promise.reject(
+      new Error(
+        "Monaco Editor loader was not found. Check app.html script loading order.",
+      ),
+    );
   }
 
+  // Configure Monaco AMD loader.
   window.require.config({
     paths: {
       vs: MONACO_CDN_BASE + "vs",
@@ -62,14 +70,14 @@ function loadMonacoEditor() {
   window.MonacoEnvironment = {
     getWorkerUrl: function () {
       const workerCode = `
-                self.MonacoEnvironment = {
-                    baseUrl: '${MONACO_CDN_BASE}'
-                };
+        self.MonacoEnvironment = {
+          baseUrl: '${MONACO_CDN_BASE}'
+        };
 
-                importScripts(
-                    '${MONACO_CDN_BASE}vs/base/worker/workerMain.js'
-                );
-            `;
+        importScripts(
+          '${MONACO_CDN_BASE}vs/base/worker/workerMain.js'
+        );
+      `;
 
       return (
         "data:text/javascript;charset=utf-8," + encodeURIComponent(workerCode)
@@ -80,15 +88,23 @@ function loadMonacoEditor() {
   codifyMonacoLoadPromise = new Promise((resolve, reject) => {
     window.require(
       ["vs/editor/editor.main"],
-
       function () {
-        resolve(window.monaco);
+        if (window.monaco && window.monaco.editor) {
+          resolve(window.monaco);
+        } else {
+          reject(
+            new Error("Monaco loaded, but its editor API is unavailable."),
+          );
+        }
       },
-
       function (error) {
         reject(error);
       },
     );
+  }).catch((error) => {
+    // Allow another attempt if loading fails.
+    codifyMonacoLoadPromise = null;
+    throw error;
   });
 
   return codifyMonacoLoadPromise;
@@ -105,6 +121,10 @@ function getMonacoLanguage(language) {
 
   return languageMap[language] || "plaintext";
 }
+
+// ==========================================================
+// APPLICATION INITIALIZATION
+// ==========================================================
 
 function initializeApp() {
   console.log("Initializing Codify Dashboard...");
@@ -264,12 +284,10 @@ function applyAppTheme(theme) {
 
   localStorage.setItem("codify-theme", theme);
 
-  // Update Monaco Editor theme
   if (window.monaco && codifyMonacoEditor) {
-    monaco.editor.setTheme(theme === "dark" ? "vs-dark" : "vs");
+    window.monaco.editor.setTheme(theme === "dark" ? "vs-dark" : "vs");
   }
 
-  // Update theme toggle icon
   const themeButton = document.getElementById("themeToggle");
 
   if (themeButton) {
@@ -362,10 +380,6 @@ function initializeNavigation() {
 
 function getDefaultExercises() {
   return [
-    // --------------------------------------------------
-    // JAVA
-    // --------------------------------------------------
-
     {
       id: "java-001",
       title: "Hello, World!",
@@ -387,7 +401,6 @@ function getDefaultExercises() {
 }`,
       expectedOutput: "Hello, World!",
     },
-
     {
       id: "java-002",
       title: "Simple Calculator",
@@ -412,7 +425,6 @@ function getDefaultExercises() {
 }`,
       expectedOutput: "15",
     },
-
     {
       id: "java-003",
       title: "Student Grade Calculator",
@@ -436,11 +448,6 @@ function getDefaultExercises() {
 }`,
       expectedOutput: "Passed",
     },
-
-    // --------------------------------------------------
-    // JAVASCRIPT
-    // --------------------------------------------------
-
     {
       id: "js-001",
       title: "Hello, JavaScript!",
@@ -457,7 +464,6 @@ function getDefaultExercises() {
 `,
       expectedOutput: "Hello, JavaScript!",
     },
-
     {
       id: "js-002",
       title: "Calculate Two Numbers",
@@ -478,7 +484,6 @@ let number2 = 10;
 `,
       expectedOutput: "30",
     },
-
     {
       id: "js-003",
       title: "Even or Odd",
@@ -498,11 +503,6 @@ let number2 = 10;
 `,
       expectedOutput: "Odd",
     },
-
-    // --------------------------------------------------
-    // C PROGRAMMING
-    // --------------------------------------------------
-
     {
       id: "c-001",
       title: "Hello, World!",
@@ -525,7 +525,6 @@ int main() {
 }`,
       expectedOutput: "Hello, World!",
     },
-
     {
       id: "c-002",
       title: "Add Two Integers",
@@ -551,7 +550,6 @@ int main() {
 }`,
       expectedOutput: "15",
     },
-
     {
       id: "c-003",
       title: "Number Classification",
@@ -576,11 +574,6 @@ int main() {
 }`,
       expectedOutput: "Negative",
     },
-
-    // --------------------------------------------------
-    // HTML AND CSS
-    // --------------------------------------------------
-
     {
       id: "html-001",
       title: "Your First Webpage",
@@ -606,7 +599,6 @@ int main() {
 </html>`,
       expectedOutput: "Welcome to Codify",
     },
-
     {
       id: "html-002",
       title: "Style a Heading",
@@ -635,7 +627,6 @@ int main() {
 </html>`,
       expectedOutput: "Blue heading",
     },
-
     {
       id: "html-003",
       title: "Create a Profile Card",
@@ -674,7 +665,6 @@ int main() {
 function initializeExerciseLibrary() {
   let exercises = CodifyStorage.getExercises();
 
-  // Seed the library on the first visit.
   if (exercises.length === 0) {
     exercises = getDefaultExercises();
     CodifyStorage.saveExercises(exercises);
@@ -691,9 +681,7 @@ function initializeExerciseLibrary() {
 function renderExercises() {
   const exerciseList = document.getElementById("exerciseList");
 
-  if (!exerciseList) {
-    return;
-  }
+  if (!exerciseList) return;
 
   const exercises = CodifyStorage.getExercises();
 
@@ -711,62 +699,56 @@ function renderExercises() {
 
   if (filteredExercises.length === 0) {
     exerciseList.innerHTML = `
-            <div class="empty-state">
-                <div class="empty-state-icon">
-                    <i class="bi bi-search"></i>
-                </div>
-                <h3>No exercises found</h3>
-                <p>Try selecting another difficulty or programming language.</p>
-            </div>
-        `;
+      <div class="empty-state">
+        <div class="empty-state-icon">
+          <i class="bi bi-search"></i>
+        </div>
+        <h3>No exercises found</h3>
+        <p>Try selecting another difficulty or programming language.</p>
+      </div>
+    `;
     return;
   }
 
   exerciseList.innerHTML = filteredExercises
     .map((exercise) => {
       const languageName = getLanguageName(exercise.language);
-
       const isCompleted = isExerciseCompleted(exercise.id);
 
       return `
-            <article class="exercise-card">
+        <article class="exercise-card">
+          <div class="exercise-card-header">
+            <span class="exercise-language">
+              ${escapeHTML(languageName)}
+            </span>
 
-                <div class="exercise-card-header">
-                    <span class="exercise-language">
-                        ${escapeHTML(languageName)}
-                    </span>
+            <span class="exercise-difficulty difficulty-${escapeHTML(exercise.difficulty)}">
+              ${capitalize(exercise.difficulty)}
+            </span>
+          </div>
 
-                    <span class="exercise-difficulty difficulty-${escapeHTML(exercise.difficulty)}">
-                        ${capitalize(exercise.difficulty)}
-                    </span>
-                </div>
+          <div class="exercise-card-body">
+            <h3>${escapeHTML(exercise.title)}</h3>
+            <p>${escapeHTML(exercise.description)}</p>
+          </div>
 
-                <div class="exercise-card-body">
-                    <h3>${escapeHTML(exercise.title)}</h3>
+          <div class="exercise-card-footer">
+            <span class="exercise-points">
+              <i class="bi bi-lightning-charge"></i>
+              ${Number(exercise.points) || 0} Points
+            </span>
 
-                    <p>${escapeHTML(exercise.description)}</p>
-                </div>
-
-                <div class="exercise-card-footer">
-
-                    <span class="exercise-points">
-                        <i class="bi bi-lightning-charge"></i>
-                        ${Number(exercise.points) || 0} Points
-                    </span>
-
-                    <button
-                        type="button"
-                        class="btn-primary-custom exercise-start-button"
-                        data-view-exercise="${escapeHTML(exercise.id)}"
-                    >
-                        ${isCompleted ? "Review Exercise" : "Start Exercise"}
-                        <i class="bi bi-arrow-right"></i>
-                    </button>
-
-                </div>
-
-            </article>
-        `;
+            <button
+              type="button"
+              class="btn-primary-custom exercise-start-button"
+              data-view-exercise="${escapeHTML(exercise.id)}"
+            >
+              ${isCompleted ? "Review Exercise" : "Start Exercise"}
+              <i class="bi bi-arrow-right"></i>
+            </button>
+          </div>
+        </article>
+      `;
     })
     .join("");
 }
@@ -800,10 +782,7 @@ function initializeExerciseFilters() {
 function initializeLanguageFilters() {
   document.querySelectorAll("[data-language]").forEach((link) => {
     link.addEventListener("click", () => {
-      const selectedLanguage = link.dataset.language;
-
-      activeLanguageFilter = selectedLanguage;
-
+      activeLanguageFilter = link.dataset.language;
       activeDifficultyFilter = "all";
 
       document.querySelectorAll("[data-filter]").forEach((button) => {
@@ -819,7 +798,6 @@ function initializeLanguageFilters() {
     });
   });
 
-  // View All Exercises links.
   document.querySelectorAll('a[href="#all-exercises"]').forEach((link) => {
     link.addEventListener("click", (event) => {
       event.preventDefault();
@@ -862,22 +840,21 @@ function updateLanguageExerciseCounts() {
 // 15. EXERCISE DETAILS MODAL
 // ==========================================================
 
+// ==========================================================
+// 15. EXERCISE DETAILS MODAL
+// ==========================================================
+
 function initializeExerciseDetails() {
   const exerciseList = document.getElementById("exerciseList");
 
-  if (!exerciseList) {
-    return;
-  }
+  if (!exerciseList) return;
 
   exerciseList.addEventListener("click", (event) => {
     const button = event.target.closest("[data-view-exercise]");
 
-    if (!button) {
-      return;
-    }
+    if (!button) return;
 
     const exerciseId = button.dataset.viewExercise;
-
     const exercise = CodifyStorage.getExerciseById(exerciseId);
 
     if (exercise) {
@@ -888,22 +865,23 @@ function initializeExerciseDetails() {
 
 // ==========================================================
 // EXERCISE DETAILS + MONACO CODE EDITOR
+// FULLSCREEN MODAL VERSION
 // ==========================================================
 
 function openExerciseDetails(exercise) {
   let modalElement = document.getElementById("exerciseDetailsModal");
 
-  // Create the exercise modal if it does not exist
   if (!modalElement) {
     modalElement = document.createElement("div");
     modalElement.id = "exerciseDetailsModal";
     modalElement.className = "modal fade";
     modalElement.tabIndex = -1;
+    modalElement.setAttribute("aria-hidden", "true");
 
     document.body.appendChild(modalElement);
   }
 
-  // Dispose of the previous Monaco instance
+  // Dispose of any previous Monaco editor.
   if (codifyMonacoEditor) {
     codifyMonacoEditor.dispose();
     codifyMonacoEditor = null;
@@ -911,205 +889,325 @@ function openExerciseDetails(exercise) {
 
   const languageName = getLanguageName(exercise.language);
 
+  // Build the fullscreen exercise modal.
+
   modalElement.innerHTML = `
-        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content">
+  <div class="modal-dialog">
+    <div class="modal-content codify-workspace">
 
-                <div class="modal-header">
-                    <div>
-                        <h5 class="modal-title fw-bold">
-                            ${escapeHTML(exercise.title)}
-                        </h5>
+      <!-- TOP HEADER -->
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold">
+            ${escapeHTML(exercise.title)}
+          </h5>
 
-                        <small class="text-muted">
-                            ${escapeHTML(languageName)}
-                            &bull;
-                            ${escapeHTML(capitalize(exercise.difficulty))}
-                            &bull;
-                            ${Number(exercise.points) || 0} points
-                        </small>
-                    </div>
+          <small class="text-muted">
+            ${escapeHTML(languageName)} &bull;
+            ${escapeHTML(capitalize(exercise.difficulty))} &bull;
+            ${Number(exercise.points) || 0} points
+          </small>
+        </div>
 
-                    <button type="button"
-                        class="btn-close"
-                        data-bs-dismiss="modal">
-                    </button>
-                </div>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+          aria-label="Close"
+        ></button>
+      </div>
 
-                <div class="modal-body">
+      <!-- THREE-PANEL WORKSPACE -->
+      <div class="modal-body codify-workspace-body">
 
-                    <!-- Exercise Instructions -->
-                    <section class="exercise-instructions mb-4">
-                        <h6 class="fw-bold">Problem Description</h6>
+        <!-- LEFT: EXERCISE DETAILS -->
+        <aside class="codify-problem-panel">
 
-                        <p class="text-muted">
-                            ${escapeHTML(exercise.description || "")}
-                        </p>
+          <h5>Problem Description</h5>
 
-                        <h6 class="fw-bold mt-3">Instructions</h6>
+          <p>
+            ${escapeHTML(exercise.description || "")}
+          </p>
 
-                        <ol>
-                            ${(exercise.instructions || [])
-                              .map((item) => `<li>${escapeHTML(item)}</li>`)
-                              .join("")}
-                        </ol>
-                    </section>
+          <hr>
 
-                    <hr>
+          <h5>Instructions</h5>
 
-                    <!-- Code Editor -->
-                    <div class="d-flex justify-content-between
-                        align-items-center mb-2">
+          <ol>
+            ${(exercise.instructions || [])
+              .map((item) => `<li>${escapeHTML(item)}</li>`)
+              .join("")}
+          </ol>
 
-                        <h6 class="fw-bold mb-0">
-                            <i class="bi bi-code-slash me-2"></i>
-                            Code Editor
-                        </h6>
+          <hr>
 
-                        <button id="resetExerciseCode"
-                            class="btn btn-sm btn-outline-secondary">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i>
-                            Reset Code
-                        </button>
-                    </div>
+          <div class="expected-output-section">
+            <h5>
+              <i class="bi bi-check-circle"></i>
+              Expected Output
+            </h5>
 
-                    <div id="monacoEditorContainer"
-                        class="monaco-editor-container">
-                    </div>
+            <pre>${escapeHTML(exercise.expectedOutput || "")}</pre>
+          </div>
 
-                    <!-- Standard Input -->
-                    <div class="mt-4">
-                        <label for="exerciseInput"
-                            class="form-label fw-bold">
-                            <i class="bi bi-input-cursor-text me-2"></i>
-                            Custom Input (stdin)
-                        </label>
+        </aside>
 
-                        <textarea
-                            id="exerciseInput"
-                            class="form-control"
-                            rows="3"
-                            placeholder="Enter program input here, if needed..."></textarea>
-                    </div>
+        <!-- CENTER: MONACO EDITOR -->
+        <section class="codify-editor-panel">
 
-                    <!-- Output Console -->
-                    <div class="mt-4">
+          <div class="editor-toolbar">
 
-                        <div class="d-flex justify-content-between
-                            align-items-center mb-2">
+            <span class="editor-file-name">
+              <i class="bi bi-file-earmark-code"></i>
+              Main.${exercise.language === "java" ? "java" : exercise.language === "c" ? "c" : exercise.language === "html" ? "html" : "js"}
+            </span>
 
-                            <h6 class="fw-bold mb-0">
-                                <i class="bi bi-terminal me-2"></i>
-                                Output Console
-                            </h6>
+            <div class="editor-buttons">
 
-                            <button id="clearExerciseOutput"
-                                class="btn btn-sm btn-outline-secondary">
-                                <i class="bi bi-trash me-1"></i>
-                                Clear
-                            </button>
-                        </div>
+              <button
+                id="resetExerciseCode"
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+              >
+                <i class="bi bi-arrow-counterclockwise"></i>
+                Reset
+              </button>
 
-                        <div id="exerciseOutput"
-                            class="exercise-output"
-                            role="status"
-                            aria-live="polite">
-                            <span class="text-muted">
-                                Your program output will appear here...
-                            </span>
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <!-- Modal Footer -->
-                <div class="modal-footer">
-
-                    <button type="button"
-                        class="btn btn-outline-secondary"
-                        data-bs-dismiss="modal">
-                        Close
-                    </button>
-
-                    <button id="runExerciseCode"
-                        type="button"
-                        class="btn btn-primary"
-                        disabled>
-                        <i class="bi bi-play-fill me-1"></i>
-                        Run Code
-                    </button>
-
-                    <button id="submitExerciseCode"
-                        type="button"
-                        class="btn btn-success"
-                        disabled>
-                        <i class="bi bi-check-circle me-1"></i>
-                        Submit Answer
-                    </button>
-
-                </div>
+              <button
+                id="runExerciseCode"
+                type="button"
+                class="btn btn-sm btn-primary"
+                disabled
+              >
+                <i class="bi bi-play-fill"></i>
+                Run
+              </button>
 
             </div>
-        </div>
-    `;
+          </div>
+
+          <div
+            id="monacoEditorContainer"
+            class="monaco-editor-container"
+          ></div>
+
+        </section>
+
+        <!-- RIGHT: OUTPUT AND CONSOLE -->
+        <aside class="codify-output-panel">
+
+          <div class="output-header">
+            <h5>
+              <i class="bi bi-terminal"></i>
+              Output & Console
+            </h5>
+
+            <button
+              id="clearExerciseOutput"
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+            >
+              <i class="bi bi-trash"></i>
+              Clear
+            </button>
+          </div>
+
+          <label class="form-label">
+            PROGRAM OUTPUT
+          </label>
+
+          <div
+            id="exerciseOutput"
+            class="exercise-output"
+            role="status"
+            aria-live="polite"
+          >
+            Your program output will appear here...
+          </div>
+
+          <hr>
+
+          <label
+            for="exerciseInput"
+            class="form-label"
+          >
+            <i class="bi bi-keyboard"></i>
+            Custom Input (stdin)
+          </label>
+
+          <textarea
+            id="exerciseInput"
+            class="form-control"
+            rows="5"
+            placeholder="Enter program input here..."
+          ></textarea>
+
+        </aside>
+
+      </div>
+
+      <!-- BOTTOM FOOTER -->
+      <div class="modal-footer">
+
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          data-bs-dismiss="modal"
+        >
+          Close
+        </button>
+
+        <button
+          id="submitExerciseCode"
+          type="button"
+          class="btn btn-success"
+          disabled
+        >
+          <i class="bi bi-check-circle me-1"></i>
+          Submit Answer
+        </button>
+
+      </div>
+
+    </div>
+  </div>
+`;
 
   const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
 
-  const runButton = document.getElementById("runExerciseCode");
-  const submitButton = document.getElementById("submitExerciseCode");
-  const outputConsole = document.getElementById("exerciseOutput");
-  const inputField = document.getElementById("exerciseInput");
+  const runButton = modalElement.querySelector("#runExerciseCode");
+  const submitButton = modalElement.querySelector("#submitExerciseCode");
+  const outputConsole = modalElement.querySelector("#exerciseOutput");
+  const inputField = modalElement.querySelector("#exerciseInput");
+  const resetButton = modalElement.querySelector("#resetExerciseCode");
+  const clearButton = modalElement.querySelector("#clearExerciseOutput");
 
-  // Initialize Monaco after the modal becomes visible
+  // --------------------------------------------------------
+  // MONACO INITIALIZATION
+  // --------------------------------------------------------
+
   modalElement.addEventListener(
     "shown.bs.modal",
     async function initializeEditor() {
       try {
+        const editorContainer = modalElement.querySelector(
+          "#monacoEditorContainer",
+        );
+
+        if (!editorContainer) {
+          throw new Error("Monaco Editor container was not found.");
+        }
+
+        // Wait for the Monaco library to load.
         const monacoInstance = await loadMonacoEditor();
 
-        codifyMonacoEditor = monacoInstance.editor.create(
-          document.getElementById("monacoEditorContainer"),
-          {
-            value: exercise.starterCode || "",
-            language: getMonacoLanguage(exercise.language),
+        if (!monacoInstance || !monacoInstance.editor) {
+          throw new Error("Monaco Editor API is unavailable.");
+        }
 
-            theme:
-              document.documentElement.dataset.theme === "light"
-                ? "vs"
-                : "vs-dark",
+        // Ensure the modal and editor container are still visible.
+        if (
+          !modalElement.classList.contains("show") ||
+          !editorContainer.isConnected
+        ) {
+          return;
+        }
 
-            automaticLayout: true,
-            fontSize: 14,
-            fontFamily: "Consolas, 'Courier New', monospace",
-            fontLigatures: true,
-            minimap: { enabled: false },
-            lineNumbers: "on",
-            roundedSelection: false,
-            scrollBeyondLastLine: false,
-            wordWrap: "on",
-            tabSize: 4,
-            insertSpaces: true,
-            renderLineHighlight: "all",
-            padding: { top: 15, bottom: 15 },
-            cursorSmoothCaretAnimation: "on",
-            suggestOnTriggerCharacters: true,
+        // Ensure the container has measurable dimensions.
+        if (
+          editorContainer.clientWidth === 0 ||
+          editorContainer.clientHeight === 0
+        ) {
+          throw new Error(
+            "The editor container has no dimensions. Check its CSS height.",
+          );
+        }
+
+        // Create Monaco Editor.
+        codifyMonacoEditor = monacoInstance.editor.create(editorContainer, {
+          value: exercise.starterCode || "",
+
+          language: getMonacoLanguage(exercise.language),
+
+          theme:
+            document.documentElement.dataset.theme === "light"
+              ? "vs"
+              : "vs-dark",
+
+          automaticLayout: true,
+
+          fontSize: 14,
+          fontFamily: "Consolas, 'Courier New', monospace",
+          fontLigatures: true,
+
+          minimap: {
+            enabled: false,
           },
-        );
+
+          lineNumbers: "on",
+          roundedSelection: false,
+          scrollBeyondLastLine: false,
+          wordWrap: "on",
+          tabSize: 4,
+          insertSpaces: true,
+
+          renderLineHighlight: "all",
+
+          padding: {
+            top: 15,
+            bottom: 15,
+          },
+
+          cursorSmoothCaretAnimation: "on",
+          suggestOnTriggerCharacters: true,
+        });
+
+        // Force layout after the browser paints the editor.
+        requestAnimationFrame(() => {
+          if (codifyMonacoEditor && editorContainer.isConnected) {
+            codifyMonacoEditor.layout();
+            codifyMonacoEditor.focus();
+          }
+        });
 
         runButton.disabled = false;
         submitButton.disabled = false;
+
+        console.log("Monaco Editor initialized successfully.");
       } catch (error) {
         console.error("Monaco initialization error:", error);
 
         outputConsole.textContent =
-          "Unable to load the code editor. Please check your internet connection and refresh the page.";
+          "Unable to initialize the code editor. " +
+          error.message +
+          " Please check your internet connection and editor configuration.";
+
+        runButton.disabled = true;
+        submitButton.disabled = true;
       }
     },
     { once: true },
   );
 
-  // Run Code
+  // --------------------------------------------------------
+  // DISPOSE EDITOR WHEN MODAL CLOSES
+  // --------------------------------------------------------
+
+  modalElement.addEventListener(
+    "hidden.bs.modal",
+    function disposeEditor() {
+      if (codifyMonacoEditor) {
+        codifyMonacoEditor.dispose();
+        codifyMonacoEditor = null;
+      }
+    },
+    { once: true },
+  );
+
+  // --------------------------------------------------------
+  // RUN CODE
+  // --------------------------------------------------------
+
   runButton.addEventListener("click", function () {
     if (!codifyMonacoEditor) return;
 
@@ -1124,7 +1222,10 @@ function openExerciseDetails(exercise) {
     );
   });
 
-  // Submit Answer
+  // --------------------------------------------------------
+  // SUBMIT ANSWER
+  // --------------------------------------------------------
+
   submitButton.addEventListener("click", function () {
     if (!codifyMonacoEditor) return;
 
@@ -1139,24 +1240,27 @@ function openExerciseDetails(exercise) {
     );
   });
 
-  // Reset Code
-  document
-    .getElementById("resetExerciseCode")
-    .addEventListener("click", function () {
-      if (!codifyMonacoEditor) return;
+  // --------------------------------------------------------
+  // RESET CODE
+  // --------------------------------------------------------
 
-      if (confirm("Are you sure you want to reset your code?")) {
-        codifyMonacoEditor.setValue(exercise.starterCode || "");
-      }
-    });
+  resetButton.addEventListener("click", function () {
+    if (!codifyMonacoEditor) return;
 
-  // Clear Output
-  document
-    .getElementById("clearExerciseOutput")
-    .addEventListener("click", function () {
-      outputConsole.textContent = "Your program output will appear here...";
-    });
+    if (confirm("Are you sure you want to reset your code?")) {
+      codifyMonacoEditor.setValue(exercise.starterCode || "");
+    }
+  });
 
+  // --------------------------------------------------------
+  // CLEAR OUTPUT
+  // --------------------------------------------------------
+
+  clearButton.addEventListener("click", function () {
+    outputConsole.textContent = "Your program output will appear here...";
+  });
+
+  // Display modal.
   modal.show();
 }
 
@@ -1226,7 +1330,6 @@ function calculateLearningStreak(submissions) {
     return 0;
   }
 
-  // Get unique submission dates using the user's local timezone.
   const activityDates = [
     ...new Set(
       submissions
@@ -1245,9 +1348,7 @@ function calculateLearningStreak(submissions) {
     .sort()
     .reverse();
 
-  if (activityDates.length === 0) {
-    return 0;
-  }
+  if (activityDates.length === 0) return 0;
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -1259,8 +1360,6 @@ function calculateLearningStreak(submissions) {
 
   const yesterdayString = getLocalDateString(yesterday);
 
-  // A streak remains active if the latest activity was today
-  // or yesterday.
   if (
     activityDates[0] !== todayString &&
     activityDates[0] !== yesterdayString
@@ -1269,7 +1368,6 @@ function calculateLearningStreak(submissions) {
   }
 
   let streak = 0;
-
   const expectedDate = new Date(activityDates[0] + "T00:00:00");
 
   for (const dateString of activityDates) {
@@ -1280,7 +1378,6 @@ function calculateLearningStreak(submissions) {
     }
 
     streak++;
-
     expectedDate.setDate(expectedDate.getDate() - 1);
   }
 
@@ -1293,9 +1390,7 @@ function calculateLearningStreak(submissions) {
 
 function getLocalDateString(date) {
   const year = date.getFullYear();
-
   const month = String(date.getMonth() + 1).padStart(2, "0");
-
   const day = String(date.getDate()).padStart(2, "0");
 
   return `${year}-${month}-${day}`;
@@ -1309,7 +1404,6 @@ function initializeProgressOverview() {
   if (!currentCodifyUser) return;
 
   const exercises = CodifyStorage.getExercises();
-
   const progress = CodifyStorage.getUserProgress(currentCodifyUser.userId);
 
   const completedExercises = Array.isArray(progress.completedExercises)
@@ -1345,7 +1439,6 @@ function initializeProgressOverview() {
 
 function updateProgressElement(key, percentage) {
   const textElement = document.querySelector(`[data-progress="${key}"]`);
-
   const barElement = document.querySelector(`[data-progress-bar="${key}"]`);
 
   if (textElement) {
@@ -1369,26 +1462,24 @@ function initializeRecentActivity() {
 
   const submissions = CodifyStorage.getUserSubmissions(currentCodifyUser.userId)
     .filter((submission) => submission.submittedAt)
-    .sort((a, b) => {
-      return new Date(b.submittedAt) - new Date(a.submittedAt);
-    })
+    .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
     .slice(0, 5);
 
   if (submissions.length === 0) {
     activityList.innerHTML = `
-            <div class="empty-state activity-empty">
-                <div class="empty-state-icon">
-                    <i class="bi bi-clock-history"></i>
-                </div>
+      <div class="empty-state activity-empty">
+        <div class="empty-state-icon">
+          <i class="bi bi-clock-history"></i>
+        </div>
 
-                <h3>No recent activity</h3>
+        <h3>No recent activity</h3>
 
-                <p>
-                    Your completed exercises and submissions
-                    will appear here.
-                </p>
-            </div>
-        `;
+        <p>
+          Your completed exercises and submissions
+          will appear here.
+        </p>
+      </div>
+    `;
 
     return;
   }
@@ -1409,26 +1500,21 @@ function initializeRecentActivity() {
         : submittedDate.toLocaleString();
 
       return `
-            <div class="activity-item">
+        <div class="activity-item">
+          <div class="activity-icon">
+            <i class="bi ${passed ? "bi-check-circle" : "bi-code-slash"}"></i>
+          </div>
 
-                <div class="activity-icon">
-                    <i class="bi ${
-                      passed ? "bi-check-circle" : "bi-code-slash"
-                    }"></i>
-                </div>
+          <div class="activity-information">
+            <strong>${escapeHTML(title)}</strong>
+            <span>${escapeHTML(date)}</span>
+          </div>
 
-                <div class="activity-information">
-                    <strong>${escapeHTML(title)}</strong>
-
-                    <span>${escapeHTML(date)}</span>
-                </div>
-
-                <span class="activity-status">
-                    ${passed ? "Passed" : "Attempted"}
-                </span>
-
-            </div>
-        `;
+          <span class="activity-status">
+            ${passed ? "Passed" : "Attempted"}
+          </span>
+        </div>
+      `;
     })
     .join("");
 }
@@ -1487,29 +1573,26 @@ function initializeAchievements() {
     .map(
       (achievement) => `
         <div class="achievement-card ${achievement.unlocked ? "" : "locked"}">
+          <div class="achievement-icon">
+            <i class="bi ${achievement.icon}"></i>
+          </div>
 
-            <div class="achievement-icon">
-                <i class="bi ${achievement.icon}"></i>
-            </div>
+          <div>
+            <h3>${escapeHTML(achievement.title)}</h3>
+            <p>${escapeHTML(achievement.description)}</p>
+          </div>
 
-            <div>
-                <h3>${escapeHTML(achievement.title)}</h3>
-
-                <p>${escapeHTML(achievement.description)}</p>
-            </div>
-
-            <span class="achievement-status">
-                ${achievement.unlocked ? "Unlocked" : "Locked"}
-            </span>
-
+          <span class="achievement-status">
+            ${achievement.unlocked ? "Unlocked" : "Locked"}
+          </span>
         </div>
-    `,
+      `,
     )
     .join("");
 }
 
 // ==========================================================
-// 21. ADMINISTRATOR STATISTICS
+// 23. ADMINISTRATOR STATISTICS
 // ==========================================================
 
 function initializeAdminStatistics() {
@@ -1533,13 +1616,11 @@ function initializeAdminStatistics() {
 }
 
 // ==========================================================
-// 22. EXERCISE COMPLETION CHECK
+// 24. EXERCISE COMPLETION CHECK
 // ==========================================================
 
 function isExerciseCompleted(exerciseId) {
-  if (!currentCodifyUser) {
-    return false;
-  }
+  if (!currentCodifyUser) return false;
 
   const progress = CodifyStorage.getUserProgress(currentCodifyUser.userId);
 
@@ -1550,7 +1631,7 @@ function isExerciseCompleted(exerciseId) {
 }
 
 // ==========================================================
-// 23. HELPER FUNCTIONS
+// 25. HELPER FUNCTIONS
 // ==========================================================
 
 function getLanguageName(language) {
@@ -1587,7 +1668,7 @@ function escapeHTML(value) {
 }
 
 // ==========================================================
-// 24. PREVENT UNAUTHORIZED DASHBOARD ACCESS
+// 26. PREVENT UNAUTHORIZED DASHBOARD ACCESS
 // ==========================================================
 
 window.addEventListener("pageshow", function () {
@@ -1601,16 +1682,15 @@ window.addEventListener("pageshow", function () {
 /* ==========================================================
    CODIFY - ADMIN EXERCISE MANAGEMENT
    Add, Edit, Delete, Search, and Filter Exercises
-   ========================================================== */
+========================================================== */
 
-/* ----------------------------------------------------------
-   1. INITIALIZE EXERCISE MANAGEMENT
----------------------------------------------------------- */
+// ==========================================================
+// 27. INITIALIZE EXERCISE MANAGEMENT
+// ==========================================================
 
 function initializeExerciseManagement() {
   const managementSection = document.getElementById("manage-exercises");
 
-  // Only administrators can access exercise management.
   if (!managementSection || currentCodifyUser?.role !== "admin") {
     return;
   }
@@ -1627,7 +1707,6 @@ function initializeExerciseManagement() {
     return;
   }
 
-  // Prevent duplicate event listeners.
   if (managementSection.dataset.initialized === "true") {
     renderManagedExercises();
     return;
@@ -1635,28 +1714,20 @@ function initializeExerciseManagement() {
 
   managementSection.dataset.initialized = "true";
 
-  // Add Exercise button.
   addButton.addEventListener("click", resetExerciseForm);
-
-  // Save Exercise form.
   exerciseForm.addEventListener("submit", saveManagedExercise);
-
-  // Search.
   searchInput?.addEventListener("input", renderManagedExercises);
-
-  // Filters.
   languageFilter?.addEventListener("change", renderManagedExercises);
   difficultyFilter?.addEventListener("change", renderManagedExercises);
 
-  // Edit and Delete buttons.
   tableBody.addEventListener("click", handleExerciseTableActions);
 
   renderManagedExercises();
 }
 
-/* ----------------------------------------------------------
-   2. RESET EXERCISE FORM
----------------------------------------------------------- */
+// ==========================================================
+// 28. RESET EXERCISE FORM
+// ==========================================================
 
 function resetExerciseForm() {
   const form = document.getElementById("manageExerciseForm");
@@ -1690,9 +1761,9 @@ function resetExerciseForm() {
   }
 }
 
-/* ----------------------------------------------------------
-   3. RENDER EXERCISE MANAGEMENT TABLE
----------------------------------------------------------- */
+// ==========================================================
+// 29. RENDER EXERCISE MANAGEMENT TABLE
+// ==========================================================
 
 function renderManagedExercises() {
   const tableBody = document.getElementById("adminExerciseTableBody");
@@ -1713,7 +1784,6 @@ function renderManagedExercises() {
   const selectedDifficulty =
     document.getElementById("adminDifficultyFilter")?.value || "all";
 
-  // Apply search and filters.
   const filteredExercises = exercises.filter((exercise) => {
     const title = String(exercise.title || "").toLowerCase();
     const description = String(exercise.description || "").toLowerCase();
@@ -1731,10 +1801,8 @@ function renderManagedExercises() {
     return matchesSearch && matchesLanguage && matchesDifficulty;
   });
 
-  // Update management statistics.
   updateExerciseManagementStatistics(exercises);
 
-  // Empty state.
   const emptyState = document.getElementById("adminExerciseEmptyState");
 
   if (emptyState) {
@@ -1746,7 +1814,6 @@ function renderManagedExercises() {
     return;
   }
 
-  // Generate table rows.
   tableBody.innerHTML = filteredExercises
     .map((exercise) => {
       const id = escapeHTML(String(exercise.id));
@@ -1760,56 +1827,56 @@ function renderManagedExercises() {
       const points = Number(exercise.points) || 0;
 
       return `
-            <tr>
-                <td>
-                    <div class="exercise-title-cell">${title}</div>
-                    <small class="admin-exercise-description">
-                        ${description}
-                    </small>
-                </td>
+        <tr>
+          <td>
+            <div class="exercise-title-cell">${title}</div>
+            <small class="admin-exercise-description">
+              ${description}
+            </small>
+          </td>
 
-                <td>${language}</td>
+          <td>${language}</td>
 
-                <td>
-                    <span class="admin-difficulty-badge ${difficulty}">
-                        ${capitalize(difficulty)}
-                    </span>
-                </td>
+          <td>
+            <span class="admin-difficulty-badge ${difficulty}">
+              ${capitalize(difficulty)}
+            </span>
+          </td>
 
-                <td>${points} pts</td>
+          <td>${points} pts</td>
 
-                <td>
-                    <div class="exercise-action-buttons">
-                        <button
-                            type="button"
-                            class="btn btn-outline-primary btn-sm"
-                            data-action="edit"
-                            data-exercise-id="${id}"
-                            title="Edit Exercise"
-                        >
-                            <i class="bi bi-pencil-square"></i>
-                        </button>
+          <td>
+            <div class="exercise-action-buttons">
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm"
+                data-action="edit"
+                data-exercise-id="${id}"
+                title="Edit Exercise"
+              >
+                <i class="bi bi-pencil-square"></i>
+              </button>
 
-                        <button
-                            type="button"
-                            class="btn btn-outline-danger btn-sm"
-                            data-action="delete"
-                            data-exercise-id="${id}"
-                            title="Delete Exercise"
-                        >
-                            <i class="bi bi-trash"></i>
-                        </button>
-                    </div>
-                </td>
-            </tr>
-        `;
+              <button
+                type="button"
+                class="btn btn-outline-danger btn-sm"
+                data-action="delete"
+                data-exercise-id="${id}"
+                title="Delete Exercise"
+              >
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
     })
     .join("");
 }
 
-/* ----------------------------------------------------------
-   4. UPDATE EXERCISE MANAGEMENT STATISTICS
----------------------------------------------------------- */
+// ==========================================================
+// 30. UPDATE EXERCISE MANAGEMENT STATISTICS
+// ==========================================================
 
 function updateExerciseManagementStatistics(exercises) {
   const total = exercises.length;
@@ -1842,9 +1909,9 @@ function updateExerciseManagementStatistics(exercises) {
   });
 }
 
-/* ----------------------------------------------------------
-   5. HANDLE EDIT AND DELETE ACTIONS
----------------------------------------------------------- */
+// ==========================================================
+// 31. HANDLE EDIT AND DELETE ACTIONS
+// ==========================================================
 
 function handleExerciseTableActions(event) {
   const button = event.target.closest("button[data-action]");
@@ -1865,9 +1932,9 @@ function handleExerciseTableActions(event) {
   }
 }
 
-/* ----------------------------------------------------------
-   6. EDIT EXERCISE
----------------------------------------------------------- */
+// ==========================================================
+// 32. EDIT EXERCISE
+// ==========================================================
 
 function editManagedExercise(exerciseId) {
   const exercise = CodifyStorage.getExerciseById(exerciseId);
@@ -1920,9 +1987,9 @@ function editManagedExercise(exerciseId) {
   bootstrap.Modal.getOrCreateInstance(modalElement).show();
 }
 
-/* ----------------------------------------------------------
-   7. SAVE NEW OR UPDATED EXERCISE
----------------------------------------------------------- */
+// ==========================================================
+// 33. SAVE NEW OR UPDATED EXERCISE
+// ==========================================================
 
 function saveManagedExercise(event) {
   event.preventDefault();
@@ -1935,8 +2002,11 @@ function saveManagedExercise(event) {
   const exerciseId = document.getElementById("manageExerciseId").value;
 
   const title = document.getElementById("manageExerciseTitle").value.trim();
+
   const points = Number(document.getElementById("manageExercisePoints").value);
+
   const language = document.getElementById("manageExerciseLanguage").value;
+
   const difficulty = document.getElementById("manageExerciseDifficulty").value;
 
   const description = document
@@ -1957,9 +2027,6 @@ function saveManagedExercise(event) {
     "manageExerciseExpectedOutput",
   ).value;
 
-  const feedback = document.getElementById("manageExerciseFeedback");
-
-  // Validate required fields.
   if (
     !title ||
     !language ||
@@ -1972,7 +2039,6 @@ function saveManagedExercise(event) {
       "Please complete all required fields.",
       "text-danger",
     );
-
     return;
   }
 
@@ -1981,7 +2047,6 @@ function saveManagedExercise(event) {
       "Points must be a non-negative whole number.",
       "text-danger",
     );
-
     return;
   }
 
@@ -1999,7 +2064,6 @@ function saveManagedExercise(event) {
     return;
   }
 
-  // Create exercise object.
   const exerciseData = {
     ...(existingExercise || {}),
     id: existingExercise ? existingExercise.id : `custom-${Date.now()}`,
@@ -2023,7 +2087,6 @@ function saveManagedExercise(event) {
     updatedExercises = [...exercises, exerciseData];
   }
 
-  // Save to local storage.
   const saved = CodifyStorage.saveExercises(updatedExercises);
 
   if (saved === false) {
@@ -2041,10 +2104,8 @@ function saveManagedExercise(event) {
     "text-success",
   );
 
-  // Refresh application data.
   refreshExerciseManagementData();
 
-  // Close modal after saving.
   setTimeout(() => {
     const modalElement = document.getElementById("manageExerciseModal");
 
@@ -2054,9 +2115,9 @@ function saveManagedExercise(event) {
   }, 700);
 }
 
-/* ----------------------------------------------------------
-   8. DELETE EXERCISE
----------------------------------------------------------- */
+// ==========================================================
+// 34. DELETE EXERCISE
+// ==========================================================
 
 function deleteManagedExercise(exerciseId) {
   if (currentCodifyUser?.role !== "admin") {
@@ -2098,9 +2159,9 @@ function deleteManagedExercise(exerciseId) {
   alert("Exercise successfully deleted.");
 }
 
-/* ----------------------------------------------------------
-   9. REFRESH RELATED APPLICATION DATA
----------------------------------------------------------- */
+// ==========================================================
+// 35. REFRESH RELATED APPLICATION DATA
+// ==========================================================
 
 function refreshExerciseManagementData() {
   renderManagedExercises();
@@ -2108,6 +2169,8 @@ function refreshExerciseManagementData() {
   if (typeof renderExercises === "function") {
     renderExercises();
   }
+
+  updateLanguageExerciseCounts();
 
   if (typeof initializeAdminStatistics === "function") {
     initializeAdminStatistics();
@@ -2130,9 +2193,9 @@ function refreshExerciseManagementData() {
   }
 }
 
-/* ----------------------------------------------------------
-   10. FORM FEEDBACK
----------------------------------------------------------- */
+// ==========================================================
+// 36. FORM FEEDBACK
+// ==========================================================
 
 function showExerciseFormFeedback(message, className) {
   const feedback = document.getElementById("manageExerciseFeedback");

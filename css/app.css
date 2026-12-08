@@ -2305,6 +2305,272 @@ html[data-theme="light"] * {
   }
 }
 
+/* =========================================
+   CODIFY THREE-PANEL CODING WORKSPACE
+========================================= */
+
+#exerciseDetailsModal {
+  --bs-modal-margin: 0;
+  padding: 0 !important;
+}
+
+#exerciseDetailsModal .modal-dialog {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+#exerciseDetailsModal .codify-workspace {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  border: none;
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--text-primary);
+}
+
+#exerciseDetailsModal .modal-header,
+#exerciseDetailsModal .modal-footer {
+  flex: 0 0 auto;
+  padding: 12px 22px;
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+/* THREE-COLUMN LAYOUT */
+
+#exerciseDetailsModal .codify-workspace-body {
+  display: grid;
+  grid-template-columns: 27% 48% 25%;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* LEFT PANEL */
+
+#exerciseDetailsModal .codify-problem-panel {
+  padding: 24px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+#exerciseDetailsModal .codify-problem-panel h5 {
+  margin-bottom: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+#exerciseDetailsModal .codify-problem-panel p,
+#exerciseDetailsModal .codify-problem-panel li {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+#exerciseDetailsModal .codify-problem-panel li {
+  margin-bottom: 8px;
+}
+
+#exerciseDetailsModal .codify-problem-panel hr {
+  border-color: var(--border);
+  opacity: 1;
+  margin: 22px 0;
+}
+
+#exerciseDetailsModal .expected-output-section {
+  padding: 15px;
+  background: var(--surface-secondary);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+#exerciseDetailsModal .expected-output-section h5 {
+  font-size: 13px;
+}
+
+#exerciseDetailsModal .expected-output-section h5 i {
+  color: var(--success);
+}
+
+#exerciseDetailsModal .expected-output-section pre {
+  margin: 0;
+  color: var(--text-secondary);
+  font:
+    12px/1.6 Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* CENTER PANEL - MONACO */
+
+#exerciseDetailsModal .codify-editor-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #1e1e1e;
+}
+
+#exerciseDetailsModal .editor-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  background: #252526;
+  border-bottom: 1px solid #383838;
+}
+
+#exerciseDetailsModal .editor-file-name {
+  color: #d4d4d4;
+  font-size: 12px;
+}
+
+#exerciseDetailsModal .editor-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+#exerciseDetailsModal .monaco-editor-container {
+  position: relative;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  background: #1e1e1e;
+  border: none;
+  border-radius: 0;
+}
+
+#exerciseDetailsModal .monaco-editor {
+  position: absolute;
+  inset: 0;
+}
+
+/* RIGHT PANEL - OUTPUT */
+
+#exerciseDetailsModal .codify-output-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 16px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+
+#exerciseDetailsModal .output-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+#exerciseDetailsModal .output-header h5 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+#exerciseDetailsModal .codify-output-panel .form-label {
+  margin-bottom: 9px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#exerciseDetailsModal .exercise-output {
+  min-height: 170px;
+  max-height: 45%;
+  overflow: auto;
+  padding: 13px;
+  color: #dbeafe;
+  background: #090f1b;
+  border: 1px solid #273449;
+  border-radius: 8px;
+  font:
+    12px/1.6 Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#exerciseDetailsModal #exerciseInput {
+  min-height: 110px;
+  resize: vertical;
+  color: var(--text-primary);
+  background: var(--background);
+  border-color: var(--border);
+  font:
+    12px/1.6 Consolas,
+    monospace;
+}
+
+#exerciseDetailsModal .modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* TABLET */
+
+@media (max-width: 1050px) {
+  #exerciseDetailsModal .codify-workspace-body {
+    grid-template-columns: 28% 72%;
+    overflow-y: auto;
+  }
+
+  #exerciseDetailsModal .codify-output-panel {
+    grid-column: 1 / -1;
+    min-height: 280px;
+    border-top: 1px solid var(--border);
+    border-left: none;
+  }
+
+  #exerciseDetailsModal .codify-editor-panel {
+    min-height: 500px;
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 680px) {
+  #exerciseDetailsModal .codify-workspace-body {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  #exerciseDetailsModal .codify-problem-panel {
+    border-right: none;
+  }
+
+  #exerciseDetailsModal .codify-editor-panel {
+    min-height: 480px;
+    flex: 0 0 480px;
+  }
+
+  #exerciseDetailsModal .codify-output-panel {
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
+
 /* ==================================================
    END OF CODIFY APP STYLESHEET
 ================================================== */

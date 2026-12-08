@@ -50,3 +50,12 @@ Minimum of 5 meaningful AI logs.
 - **What I changed or rejected, and why:** I chose a local storage-based implementation after encountering problems setting up Apache with XAMPP. I decided to continue development without a PHP/MySQL backend.
 - **How I tested it:** I tested account registration and login, including the administrator access code. I also checked whether the dashboard displayed the appropriate access based on the account role.
 - **What I learned:** Local storage can store application data in the browser, but it is not a secure replacement for server-side authentication and databases.
+
+## Entry 2: December 8, 2026
+
+- **User story:** Review Existing System and Fix Errors
+- **What I asked:** I asked the AI to review my existing Codify web application, inspect the HTML, JavaScript, and other project files, identify possible errors, and suggest the necessary code changes.
+- **What the AI suggested:** The AI reviewed the existing code and identified areas for improvement, including application initialization, category and language filters, Monaco Editor lifecycle, exercise management, and session handling. It provided specific replacement code sections while preserving the existing application structure.
+- **What I changed or rejected, and why:** I applied the suggested code improvements because they addressed potential errors and improved the reliability of the application. I avoided unnecessary changes to features that were already working.
+- **How I tested it:** I checked whether the application loaded correctly, authentication and sessions worked, filters functioned, the coding editor opened properly, and exercise management remained operational. Result: Passed.
+- **What I learned:** I learned the importance of reviewing existing code before adding new features and fixing potential issues without disrupting working functionality.

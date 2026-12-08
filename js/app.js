@@ -883,141 +883,133 @@ function initializeExerciseDetails() {
 // ==========================================================
 
 function openExerciseDetails(exercise) {
-  let modal = document.getElementById("exerciseDetailsModal");
+  let modalElement = document.getElementById("exerciseDetailsModal");
 
-  // Create modal if it does not exist.
-  if (!modal) {
-    modal = document.createElement("div");
+  // Create the exercise modal if it does not exist
+  if (!modalElement) {
+    modalElement = document.createElement("div");
+    modalElement.id = "exerciseDetailsModal";
+    modalElement.className = "modal fade";
+    modalElement.tabIndex = -1;
 
-    modal.id = "exerciseDetailsModal";
-    modal.className = "modal fade";
-    modal.tabIndex = -1;
-    modal.setAttribute("aria-hidden", "true");
-
-    document.body.appendChild(modal);
+    document.body.appendChild(modalElement);
   }
 
-  // Dispose of the previous editor instance.
+  // Dispose of the previous Monaco instance
   if (codifyMonacoEditor) {
     codifyMonacoEditor.dispose();
     codifyMonacoEditor = null;
   }
 
-  const instructions = Array.isArray(exercise.instructions)
-    ? exercise.instructions
-    : [];
+  const languageName = getLanguageName(exercise.language);
 
-  // Build modal content.
-  modal.innerHTML = `
+  modalElement.innerHTML = `
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-
             <div class="modal-content">
 
-                <!-- Modal Header -->
                 <div class="modal-header">
-
                     <div>
-                        <span class="exercise-language">
-                            ${escapeHTML(getLanguageName(exercise.language))}
-                        </span>
-
-                        <h5 class="modal-title mt-2">
+                        <h5 class="modal-title fw-bold">
                             ${escapeHTML(exercise.title)}
                         </h5>
+
+                        <small class="text-muted">
+                            ${escapeHTML(languageName)}
+                            &bull;
+                            ${escapeHTML(capitalize(exercise.difficulty))}
+                            &bull;
+                            ${Number(exercise.points) || 0} points
+                        </small>
                     </div>
 
-                    <button
-                        type="button"
+                    <button type="button"
                         class="btn-close"
-                        data-bs-dismiss="modal"
-                        aria-label="Close">
+                        data-bs-dismiss="modal">
                     </button>
-
                 </div>
 
-                <!-- Modal Body -->
                 <div class="modal-body">
 
-                    <!-- Exercise Information -->
-                    <div class="d-flex flex-wrap gap-2 mb-3">
+                    <!-- Exercise Instructions -->
+                    <section class="exercise-instructions mb-4">
+                        <h6 class="fw-bold">Problem Description</h6>
 
-                        <span class="badge text-bg-primary">
-                            ${capitalize(exercise.difficulty)}
-                        </span>
+                        <p class="text-muted">
+                            ${escapeHTML(exercise.description || "")}
+                        </p>
 
-                        <span class="badge text-bg-secondary">
-                            ${Number(exercise.points) || 0} Points
-                        </span>
+                        <h6 class="fw-bold mt-3">Instructions</h6>
 
-                    </div>
+                        <ol>
+                            ${(exercise.instructions || [])
+                              .map((item) => `<li>${escapeHTML(item)}</li>`)
+                              .join("")}
+                        </ol>
+                    </section>
 
-                    <h6>Exercise Description</h6>
+                    <hr>
 
-                    <p>
-                        ${escapeHTML(exercise.description)}
-                    </p>
+                    <!-- Code Editor -->
+                    <div class="d-flex justify-content-between
+                        align-items-center mb-2">
 
-                    <!-- Instructions -->
-                    <h6 class="mt-4">Instructions</h6>
-
-                    <ol class="exercise-instructions">
-
-                        ${instructions
-                          .map(
-                            (instruction) => `
-                            <li>${escapeHTML(instruction)}</li>
-                        `,
-                          )
-                          .join("")}
-
-                    </ol>
-
-                    <!-- Editor Heading -->
-                    <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
-
-                        <h6 class="mb-0">
+                        <h6 class="fw-bold mb-0">
                             <i class="bi bi-code-slash me-2"></i>
                             Code Editor
                         </h6>
 
-                        <span class="text-secondary small">
-                            ${escapeHTML(getLanguageName(exercise.language))}
-                        </span>
-
+                        <button id="resetExerciseCode"
+                            class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>
+                            Reset Code
+                        </button>
                     </div>
 
-                    <!-- Monaco Editor Container -->
-                    <div
-                        id="monacoEditorContainer"
+                    <div id="monacoEditorContainer"
                         class="monaco-editor-container">
                     </div>
 
-                    <!-- Editor Information -->
-                    <div class="d-flex justify-content-between align-items-center mt-2">
+                    <!-- Standard Input -->
+                    <div class="mt-4">
+                        <label for="exerciseInput"
+                            class="form-label fw-bold">
+                            <i class="bi bi-input-cursor-text me-2"></i>
+                            Custom Input (stdin)
+                        </label>
 
-                        <small class="text-secondary">
-                            <i class="bi bi-info-circle me-1"></i>
-                            Your code is editable.
-                        </small>
-
-                        <button
-                            type="button"
-                            class="btn btn-sm btn-outline-secondary"
-                            id="resetExerciseCode">
-
-                            <i class="bi bi-arrow-counterclockwise me-1"></i>
-                            Reset Code
-
-                        </button>
-
+                        <textarea
+                            id="exerciseInput"
+                            class="form-control"
+                            rows="3"
+                            placeholder="Enter program input here, if needed..."></textarea>
                     </div>
 
-                    <div class="alert alert-info mt-3 mb-0">
+                    <!-- Output Console -->
+                    <div class="mt-4">
 
-                        <i class="bi bi-info-circle me-2"></i>
+                        <div class="d-flex justify-content-between
+                            align-items-center mb-2">
 
-                        Code execution and submission will be connected
-                        in the next development stage.
+                            <h6 class="fw-bold mb-0">
+                                <i class="bi bi-terminal me-2"></i>
+                                Output Console
+                            </h6>
+
+                            <button id="clearExerciseOutput"
+                                class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-trash me-1"></i>
+                                Clear
+                            </button>
+                        </div>
+
+                        <div id="exerciseOutput"
+                            class="exercise-output"
+                            role="status"
+                            aria-live="polite">
+                            <span class="text-muted">
+                                Your program output will appear here...
+                            </span>
+                        </div>
 
                     </div>
 
@@ -1026,124 +1018,138 @@ function openExerciseDetails(exercise) {
                 <!-- Modal Footer -->
                 <div class="modal-footer">
 
-                    <button
-                        type="button"
-                        class="btn btn-secondary"
+                    <button type="button"
+                        class="btn btn-outline-secondary"
                         data-bs-dismiss="modal">
                         Close
+                    </button>
+
+                    <button id="runExerciseCode"
+                        type="button"
+                        class="btn btn-primary"
+                        disabled>
+                        <i class="bi bi-play-fill me-1"></i>
+                        Run Code
+                    </button>
+
+                    <button id="submitExerciseCode"
+                        type="button"
+                        class="btn btn-success"
+                        disabled>
+                        <i class="bi bi-check-circle me-1"></i>
+                        Submit Answer
                     </button>
 
                 </div>
 
             </div>
-
         </div>
     `;
 
-  // Open Bootstrap modal.
-  const modalInstance = bootstrap.Modal.getOrCreateInstance(modal);
+  const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
 
-  // Initialize Monaco only after the modal is visible.
-  modal.addEventListener(
+  const runButton = document.getElementById("runExerciseCode");
+  const submitButton = document.getElementById("submitExerciseCode");
+  const outputConsole = document.getElementById("exerciseOutput");
+  const inputField = document.getElementById("exerciseInput");
+
+  // Initialize Monaco after the modal becomes visible
+  modalElement.addEventListener(
     "shown.bs.modal",
-    async function () {
-      const editorContainer = document.getElementById("monacoEditorContainer");
-
-      if (!editorContainer) {
-        return;
-      }
-
+    async function initializeEditor() {
       try {
-        const monaco = await loadMonacoEditor();
+        const monacoInstance = await loadMonacoEditor();
 
-        // Ensure the modal/editor still exists.
-        if (!editorContainer.isConnected) {
-          return;
-        }
+        codifyMonacoEditor = monacoInstance.editor.create(
+          document.getElementById("monacoEditorContainer"),
+          {
+            value: exercise.starterCode || "",
+            language: getMonacoLanguage(exercise.language),
 
-        const currentTheme =
-          document.documentElement.getAttribute("data-theme");
+            theme:
+              document.documentElement.dataset.theme === "light"
+                ? "vs"
+                : "vs-dark",
 
-        // Create Monaco Editor.
-        codifyMonacoEditor = monaco.editor.create(editorContainer, {
-          value: exercise.starterCode || "",
-
-          language: getMonacoLanguage(exercise.language),
-
-          theme: currentTheme === "light" ? "vs" : "vs-dark",
-
-          automaticLayout: true,
-
-          fontSize: 14,
-
-          fontFamily: "Consolas, 'Courier New', monospace",
-
-          fontLigatures: true,
-
-          minimap: {
-            enabled: false,
+            automaticLayout: true,
+            fontSize: 14,
+            fontFamily: "Consolas, 'Courier New', monospace",
+            fontLigatures: true,
+            minimap: { enabled: false },
+            lineNumbers: "on",
+            roundedSelection: false,
+            scrollBeyondLastLine: false,
+            wordWrap: "on",
+            tabSize: 4,
+            insertSpaces: true,
+            renderLineHighlight: "all",
+            padding: { top: 15, bottom: 15 },
+            cursorSmoothCaretAnimation: "on",
+            suggestOnTriggerCharacters: true,
           },
+        );
 
-          lineNumbers: "on",
-
-          roundedSelection: false,
-
-          scrollBeyondLastLine: false,
-
-          wordWrap: "on",
-
-          tabSize: 4,
-
-          insertSpaces: true,
-
-          renderLineHighlight: "all",
-
-          padding: {
-            top: 15,
-            bottom: 15,
-          },
-
-          cursorBlinking: "smooth",
-
-          smoothScrolling: true,
-
-          suggestOnTriggerCharacters: true,
-
-          quickSuggestions: true,
-        });
-
-        console.log("Monaco Editor initialized:", exercise.title);
-
-        // Reset starter code.
-        const resetButton = document.getElementById("resetExerciseCode");
-
-        if (resetButton) {
-          resetButton.addEventListener("click", function () {
-            const confirmed = confirm(
-              "Reset your code to the original starter code?",
-            );
-
-            if (confirmed && codifyMonacoEditor) {
-              codifyMonacoEditor.setValue(exercise.starterCode || "");
-            }
-          });
-        }
+        runButton.disabled = false;
+        submitButton.disabled = false;
       } catch (error) {
-        console.error("Monaco Editor initialization error:", error);
+        console.error("Monaco initialization error:", error);
 
-        editorContainer.innerHTML = `
-                <div class="p-4 text-danger">
-                    <i class="bi bi-exclamation-triangle me-2"></i>
-                    Unable to load Monaco Editor.
-                    Please check your internet connection and refresh the page.
-                </div>
-            `;
+        outputConsole.textContent =
+          "Unable to load the code editor. Please check your internet connection and refresh the page.";
       }
     },
     { once: true },
   );
 
-  modalInstance.show();
+  // Run Code
+  runButton.addEventListener("click", function () {
+    if (!codifyMonacoEditor) return;
+
+    window.dispatchEvent(
+      new CustomEvent("codify:run", {
+        detail: {
+          exercise: exercise,
+          sourceCode: codifyMonacoEditor.getValue(),
+          stdin: inputField.value,
+        },
+      }),
+    );
+  });
+
+  // Submit Answer
+  submitButton.addEventListener("click", function () {
+    if (!codifyMonacoEditor) return;
+
+    window.dispatchEvent(
+      new CustomEvent("codify:submit", {
+        detail: {
+          exercise: exercise,
+          sourceCode: codifyMonacoEditor.getValue(),
+          stdin: inputField.value,
+        },
+      }),
+    );
+  });
+
+  // Reset Code
+  document
+    .getElementById("resetExerciseCode")
+    .addEventListener("click", function () {
+      if (!codifyMonacoEditor) return;
+
+      if (confirm("Are you sure you want to reset your code?")) {
+        codifyMonacoEditor.setValue(exercise.starterCode || "");
+      }
+    });
+
+  // Clear Output
+  document
+    .getElementById("clearExerciseOutput")
+    .addEventListener("click", function () {
+      outputConsole.textContent = "Your program output will appear here...";
+    });
+
+  modal.show();
 }
 
 // ==========================================================

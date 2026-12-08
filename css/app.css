@@ -1476,6 +1476,76 @@ img {
   }
 }
 
+/* =========================================
+   CODE EDITOR WORKSPACE
+========================================= */
+
+.monaco-editor-container {
+  width: 100%;
+  height: 430px;
+  min-height: 320px;
+  overflow: hidden;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 10px;
+  background: #1e1e1e;
+}
+
+.exercise-output {
+  min-height: 130px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 15px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 8px;
+  background: #111827;
+  color: #d1d5db;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.exercise-output.error {
+  color: #ff7777;
+}
+
+.exercise-output.success {
+  color: #65d99a;
+}
+
+#exerciseDetailsModal .modal-dialog {
+  max-width: 1100px;
+}
+
+#exerciseDetailsModal .modal-body {
+  overflow-x: hidden;
+}
+
+#exerciseDetailsModal .exercise-instructions {
+  padding-left: 5px;
+  line-height: 1.9;
+}
+
+#exerciseDetailsModal .exercise-instructions ol {
+  padding-left: 22px;
+}
+
+#exerciseDetailsModal .exercise-instructions li {
+  margin-bottom: 5px;
+}
+
+@media (max-width: 768px) {
+  .monaco-editor-container {
+    height: 350px;
+    min-height: 280px;
+  }
+
+  .exercise-output {
+    min-height: 110px;
+  }
+}
+
 /* ==================================================
    END OF CODIFY APP STYLESHEET
 ================================================== */

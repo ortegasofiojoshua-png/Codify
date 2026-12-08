@@ -4,28 +4,111 @@
  File: app.js
 
  FEATURES:
- 1. User authentication and session validation
+ 1. Authentication and session validation
  2. User information display
  3. Student and administrator access
  4. Logout functionality
  5. Dark and light theme switching
  6. Responsive sidebar navigation
- 7. Dashboard initialization
+ 7. Exercise library and difficulty filters
+ 8. Programming language filters
+ 9. Exercise details modal
+ 10. Dashboard statistics and progress
+ 11. Recent activity and achievements
 ==========================================================
 */
 
 // ==========================================================
-// 1. INITIALIZE APPLICATION
+// 1. APPLICATION INITIALIZATION
 // ==========================================================
 
-document.addEventListener("DOMContentLoaded", function () {
-  initializeApp();
-});
+document.addEventListener("DOMContentLoaded", initializeApp);
+
+let currentCodifyUser = null;
+let activeDifficultyFilter = "all";
+let activeLanguageFilter = "all";
+
+// ==========================================================
+// MONACO EDITOR CONFIGURATION
+// ==========================================================
+
+let codifyMonacoEditor = null;
+let codifyMonacoLoadPromise = null;
+
+const MONACO_CDN_BASE =
+  "https://cdn.jsdelivr.net/npm/monaco-editor@0.58.0/min/";
+
+// Load Monaco Editor
+function loadMonacoEditor() {
+  if (window.monaco) {
+    return Promise.resolve(window.monaco);
+  }
+
+  if (codifyMonacoLoadPromise) {
+    return codifyMonacoLoadPromise;
+  }
+
+  if (typeof window.require !== "function") {
+    return Promise.reject(new Error("Monaco Editor loader was not found."));
+  }
+
+  window.require.config({
+    paths: {
+      vs: MONACO_CDN_BASE + "vs",
+    },
+  });
+
+  // Configure Monaco workers for CDN loading.
+  window.MonacoEnvironment = {
+    getWorkerUrl: function () {
+      const workerCode = `
+                self.MonacoEnvironment = {
+                    baseUrl: '${MONACO_CDN_BASE}'
+                };
+
+                importScripts(
+                    '${MONACO_CDN_BASE}vs/base/worker/workerMain.js'
+                );
+            `;
+
+      return (
+        "data:text/javascript;charset=utf-8," + encodeURIComponent(workerCode)
+      );
+    },
+  };
+
+  codifyMonacoLoadPromise = new Promise((resolve, reject) => {
+    window.require(
+      ["vs/editor/editor.main"],
+
+      function () {
+        resolve(window.monaco);
+      },
+
+      function (error) {
+        reject(error);
+      },
+    );
+  });
+
+  return codifyMonacoLoadPromise;
+}
+
+// Convert Codify language IDs to Monaco language IDs.
+function getMonacoLanguage(language) {
+  const languageMap = {
+    java: "java",
+    javascript: "javascript",
+    c: "c",
+    html: "html",
+  };
+
+  return languageMap[language] || "plaintext";
+}
 
 function initializeApp() {
   console.log("Initializing Codify Dashboard...");
 
-  // Check whether a user is logged in.
   const session = CodifyStorage.getSession();
 
   if (!session) {
@@ -33,26 +116,35 @@ function initializeApp() {
     return;
   }
 
-  // Retrieve the actual user account.
-  const users = CodifyStorage.getUsers();
+  const user = CodifyStorage.getUsers().find(
+    (account) => account.userId === session.userId,
+  );
 
-  const user = users.find((account) => account.userId === session.userId);
-
-  // Validate account.
   if (!user || user.status !== "active") {
     CodifyStorage.clearSession();
     redirectToLogin();
     return;
   }
 
-  // Initialize dashboard features.
+  currentCodifyUser = user;
+
   displayUserInformation(user);
   initializeRoleAccess(user);
   initializeLogout();
   initializeAppTheme();
   initializeSidebar();
   initializeNavigation();
+
+  initializeExerciseLibrary();
+  initializeExerciseFilters();
+  initializeLanguageFilters();
+  initializeExerciseDetails();
+
   initializeDashboardStatistics();
+  initializeProgressOverview();
+  initializeRecentActivity();
+  initializeAchievements();
+  initializeAdminStatistics();
 
   console.log("Codify Dashboard Ready!");
 }
@@ -66,33 +158,25 @@ function redirectToLogin() {
 }
 
 // ==========================================================
-// 3. DISPLAY USER INFORMATION
+// 3. USER INFORMATION
 // ==========================================================
 
 function displayUserInformation(user) {
-  // Display full name.
-  const nameElements = document.querySelectorAll("[data-user-name]");
-
-  nameElements.forEach((element) => {
-    element.textContent = user.fullName;
+  document.querySelectorAll("[data-user-name]").forEach((element) => {
+    element.textContent = user.fullName || user.username || "Student";
   });
 
-  // Display email.
-  const emailElements = document.querySelectorAll("[data-user-email]");
-
-  emailElements.forEach((element) => {
-    element.textContent = user.email;
+  document.querySelectorAll("[data-user-email]").forEach((element) => {
+    element.textContent = user.email || "";
   });
 
-  // Display account role.
-  const roleElements = document.querySelectorAll("[data-user-role]");
-
-  roleElements.forEach((element) => {
+  document.querySelectorAll("[data-user-role]").forEach((element) => {
     element.textContent = user.role === "admin" ? "Administrator" : "Student";
   });
 
-  // Generate user initials.
-  const initials = user.fullName
+  const fullName = user.fullName || user.username || "User";
+
+  const initials = fullName
     .trim()
     .split(/\s+/)
     .filter(Boolean)
@@ -100,105 +184,91 @@ function displayUserInformation(user) {
     .map((name) => name.charAt(0).toUpperCase())
     .join("");
 
-  const initialsElements = document.querySelectorAll("[data-user-initials]");
-
-  initialsElements.forEach((element) => {
+  document.querySelectorAll("[data-user-initials]").forEach((element) => {
     element.textContent = initials || "U";
   });
 
-  // Display a personalized greeting if the element exists.
   const greeting = document.getElementById("welcomeName");
 
   if (greeting) {
-    greeting.textContent = user.fullName;
+    greeting.textContent = fullName;
   }
 }
 
 // ==========================================================
-// 4. STUDENT AND ADMINISTRATOR ACCESS
+// 4. ROLE-BASED ACCESS
 // ==========================================================
 
 function initializeRoleAccess(user) {
-  const studentElements = document.querySelectorAll('[data-role="student"]');
-
-  const adminElements = document.querySelectorAll('[data-role="admin"]');
-
-  // Show student-only elements.
-  studentElements.forEach((element) => {
+  document.querySelectorAll('[data-role="student"]').forEach((element) => {
     element.hidden = user.role !== "student";
   });
 
-  // Show administrator-only elements.
-  adminElements.forEach((element) => {
+  document.querySelectorAll('[data-role="admin"]').forEach((element) => {
     element.hidden = user.role !== "admin";
   });
 
-  // Display current role in the console.
   console.log("Logged-in role:", user.role);
 }
 
 // ==========================================================
-// 5. LOGOUT FUNCTIONALITY
+// 5. LOGOUT
 // ==========================================================
 
 function initializeLogout() {
-  const logoutButtons = document.querySelectorAll("[data-logout]");
-
-  logoutButtons.forEach((button) => {
-    button.addEventListener("click", function (event) {
+  document.querySelectorAll("[data-logout]").forEach((button) => {
+    button.addEventListener("click", (event) => {
       event.preventDefault();
 
-      const confirmed = confirm("Are you sure you want to log out?");
-
-      if (!confirmed) {
+      if (!confirm("Are you sure you want to log out?")) {
         return;
       }
 
-      // Clear current session.
       CodifyStorage.clearSession();
-
-      // Return to login page.
       window.location.replace("index.html");
     });
   });
 }
 
 // ==========================================================
-// 6. APPLICATION THEME
+// 6. THEME SWITCHING
 // ==========================================================
 
 function initializeAppTheme() {
   const themeButton = document.getElementById("themeToggle");
 
-  // Retrieve saved theme.
   const savedTheme = localStorage.getItem("codify-theme") || "dark";
 
   applyAppTheme(savedTheme);
 
-  if (themeButton) {
-    updateAppThemeIcon(themeButton);
-
-    themeButton.addEventListener("click", function () {
-      const currentTheme = document.documentElement.getAttribute("data-theme");
-
-      const newTheme = currentTheme === "dark" ? "light" : "dark";
-
-      applyAppTheme(newTheme);
-
-      updateAppThemeIcon(themeButton);
-    });
+  if (!themeButton) {
+    return;
   }
+
+  updateAppThemeIcon(themeButton);
+
+  themeButton.addEventListener("click", () => {
+    const currentTheme = document.documentElement.getAttribute("data-theme");
+
+    const newTheme = currentTheme === "dark" ? "light" : "dark";
+
+    applyAppTheme(newTheme);
+    updateAppThemeIcon(themeButton);
+  });
 }
 
-// Apply selected theme.
 function applyAppTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   document.body.setAttribute("data-theme", theme);
 
   localStorage.setItem("codify-theme", theme);
+
+  // Update Monaco Editor theme if it is already initialized.
+  if (window.monaco && codifyMonacoEditor) {
+    monaco.editor.setTheme(theme === "dark" ? "vs-dark" : "vs");
+  }
 }
 
-// Update theme button icon.
 function updateAppThemeIcon(button) {
   const currentTheme = document.documentElement.getAttribute("data-theme");
 
@@ -212,48 +282,49 @@ function updateAppThemeIcon(button) {
 }
 
 // ==========================================================
-// 7. SIDEBAR FUNCTIONALITY
+// 7. RESPONSIVE SIDEBAR
 // ==========================================================
 
 function initializeSidebar() {
   const sidebar = document.getElementById("sidebar");
   const menuToggle = document.getElementById("menuToggle");
-  const sidebarOverlay = document.getElementById("sidebarOverlay");
+  const sidebarClose = document.getElementById("sidebarClose");
+  const overlay = document.getElementById("sidebarOverlay");
 
   if (!sidebar) {
     return;
   }
 
-  // Open and close sidebar.
+  function openSidebar() {
+    sidebar.classList.add("active");
+
+    if (overlay) {
+      overlay.classList.add("active");
+    }
+  }
+
+  function closeSidebar() {
+    sidebar.classList.remove("active");
+
+    if (overlay) {
+      overlay.classList.remove("active");
+    }
+  }
+
   if (menuToggle) {
-    menuToggle.addEventListener("click", function () {
-      sidebar.classList.toggle("active");
-
-      if (sidebarOverlay) {
-        sidebarOverlay.classList.toggle("active");
-      }
-    });
+    menuToggle.addEventListener("click", openSidebar);
   }
 
-  // Close sidebar using overlay.
-  if (sidebarOverlay) {
-    sidebarOverlay.addEventListener("click", function () {
-      sidebar.classList.remove("active");
-      sidebarOverlay.classList.remove("active");
-    });
+  if (sidebarClose) {
+    sidebarClose.addEventListener("click", closeSidebar);
   }
 
-  // Close sidebar after clicking a navigation link.
-  const sidebarLinks = sidebar.querySelectorAll("a");
+  if (overlay) {
+    overlay.addEventListener("click", closeSidebar);
+  }
 
-  sidebarLinks.forEach((link) => {
-    link.addEventListener("click", function () {
-      sidebar.classList.remove("active");
-
-      if (sidebarOverlay) {
-        sidebarOverlay.classList.remove("active");
-      }
-    });
+  sidebar.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", closeSidebar);
   });
 }
 
@@ -262,31 +333,854 @@ function initializeSidebar() {
 // ==========================================================
 
 function initializeNavigation() {
-  const navigationLinks = document.querySelectorAll(".sidebar-nav a");
+  const navigationLinks = document.querySelectorAll(
+    ".sidebar-navigation .sidebar-link",
+  );
 
   navigationLinks.forEach((link) => {
-    link.addEventListener("click", function () {
-      // Remove active class from all links.
+    link.addEventListener("click", () => {
       navigationLinks.forEach((navLink) => {
         navLink.classList.remove("active");
       });
 
-      // Activate clicked link.
-      this.classList.add("active");
+      link.classList.add("active");
     });
   });
 }
 
 // ==========================================================
-// 9. DASHBOARD STATISTICS
+// 9. DEFAULT EXERCISE LIBRARY
+// ==========================================================
+
+function getDefaultExercises() {
+  return [
+    // --------------------------------------------------
+    // JAVA
+    // --------------------------------------------------
+
+    {
+      id: "java-001",
+      title: "Hello, World!",
+      language: "java",
+      difficulty: "beginner",
+      points: 10,
+      description: "Write your first Java program.",
+      instructions: [
+        "Create a Java class named Main.",
+        "Inside the main method, print Hello, World! to the console.",
+        "Make sure the output matches the required text.",
+      ],
+      starterCode: `public class Main {
+    public static void main(String[] args) {
+
+        // Write your code here
+
+    }
+}`,
+      expectedOutput: "Hello, World!",
+    },
+
+    {
+      id: "java-002",
+      title: "Simple Calculator",
+      language: "java",
+      difficulty: "beginner",
+      points: 15,
+      description: "Practice variables and arithmetic operations.",
+      instructions: [
+        "Declare two integer variables.",
+        "Add the two numbers.",
+        "Display the result using System.out.println().",
+      ],
+      starterCode: `public class Main {
+    public static void main(String[] args) {
+
+        int number1 = 10;
+        int number2 = 5;
+
+        // Calculate and display the sum
+
+    }
+}`,
+      expectedOutput: "15",
+    },
+
+    {
+      id: "java-003",
+      title: "Student Grade Calculator",
+      language: "java",
+      difficulty: "intermediate",
+      points: 25,
+      description: "Use conditional statements to determine a student's grade.",
+      instructions: [
+        "Create a variable containing a student's numerical grade.",
+        "Use if-else statements to determine the result.",
+        "Display Passed if the grade is at least 75; otherwise display Failed.",
+      ],
+      starterCode: `public class Main {
+    public static void main(String[] args) {
+
+        int grade = 85;
+
+        // Write your conditional statements here
+
+    }
+}`,
+      expectedOutput: "Passed",
+    },
+
+    // --------------------------------------------------
+    // JAVASCRIPT
+    // --------------------------------------------------
+
+    {
+      id: "js-001",
+      title: "Hello, JavaScript!",
+      language: "javascript",
+      difficulty: "beginner",
+      points: 10,
+      description: "Display your first message using JavaScript.",
+      instructions: [
+        "Use console.log().",
+        "Display the message Hello, JavaScript!.",
+      ],
+      starterCode: `// Write your first JavaScript statement
+
+`,
+      expectedOutput: "Hello, JavaScript!",
+    },
+
+    {
+      id: "js-002",
+      title: "Calculate Two Numbers",
+      language: "javascript",
+      difficulty: "beginner",
+      points: 15,
+      description: "Practice variables and basic arithmetic.",
+      instructions: [
+        "Create two variables containing numbers.",
+        "Add the two values.",
+        "Display the result using console.log().",
+      ],
+      starterCode: `let number1 = 20;
+let number2 = 10;
+
+// Calculate and display the sum
+
+`,
+      expectedOutput: "30",
+    },
+
+    {
+      id: "js-003",
+      title: "Even or Odd",
+      language: "javascript",
+      difficulty: "intermediate",
+      points: 25,
+      description: "Use conditional statements and the modulo operator.",
+      instructions: [
+        "Create a variable containing an integer.",
+        "Use the modulo operator (%) to check whether it is divisible by 2.",
+        "Display Even or Odd.",
+      ],
+      starterCode: `let number = 7;
+
+// Check whether the number is even or odd
+
+`,
+      expectedOutput: "Odd",
+    },
+
+    // --------------------------------------------------
+    // C PROGRAMMING
+    // --------------------------------------------------
+
+    {
+      id: "c-001",
+      title: "Hello, World!",
+      language: "c",
+      difficulty: "beginner",
+      points: 10,
+      description: "Create your first program using the C language.",
+      instructions: [
+        "Include the stdio.h header file.",
+        "Create the main() function.",
+        "Display Hello, World! using printf().",
+      ],
+      starterCode: `#include <stdio.h>
+
+int main() {
+
+    // Write your code here
+
+    return 0;
+}`,
+      expectedOutput: "Hello, World!",
+    },
+
+    {
+      id: "c-002",
+      title: "Add Two Integers",
+      language: "c",
+      difficulty: "beginner",
+      points: 15,
+      description: "Practice variables and arithmetic in C.",
+      instructions: [
+        "Declare two integer variables.",
+        "Add the values.",
+        "Display the result using printf().",
+      ],
+      starterCode: `#include <stdio.h>
+
+int main() {
+
+    int number1 = 10;
+    int number2 = 5;
+
+    // Calculate and display the sum
+
+    return 0;
+}`,
+      expectedOutput: "15",
+    },
+
+    {
+      id: "c-003",
+      title: "Number Classification",
+      language: "c",
+      difficulty: "intermediate",
+      points: 25,
+      description: "Use if-else statements to classify a number.",
+      instructions: [
+        "Declare an integer variable.",
+        "Check whether it is positive, negative, or zero.",
+        "Display the appropriate result.",
+      ],
+      starterCode: `#include <stdio.h>
+
+int main() {
+
+    int number = -5;
+
+    // Write your conditional statements here
+
+    return 0;
+}`,
+      expectedOutput: "Negative",
+    },
+
+    // --------------------------------------------------
+    // HTML AND CSS
+    // --------------------------------------------------
+
+    {
+      id: "html-001",
+      title: "Your First Webpage",
+      language: "html",
+      difficulty: "beginner",
+      points: 10,
+      description: "Build a simple webpage using HTML.",
+      instructions: [
+        "Create a valid HTML document.",
+        "Add a heading containing Welcome to Codify.",
+        "Add a paragraph containing I am learning HTML.",
+      ],
+      starterCode: `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>My First Webpage</title>
+</head>
+<body>
+
+    <!-- Write your HTML here -->
+
+</body>
+</html>`,
+      expectedOutput: "Welcome to Codify",
+    },
+
+    {
+      id: "html-002",
+      title: "Style a Heading",
+      language: "html",
+      difficulty: "beginner",
+      points: 15,
+      description: "Use CSS to customize the appearance of a webpage.",
+      instructions: [
+        "Create an h1 heading.",
+        "Use CSS to change its text color to blue.",
+        "Set its font size to 32px.",
+      ],
+      starterCode: `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <style>
+        /* Write your CSS here */
+
+    </style>
+</head>
+<body>
+
+    <h1>Welcome to Codify</h1>
+
+</body>
+</html>`,
+      expectedOutput: "Blue heading",
+    },
+
+    {
+      id: "html-003",
+      title: "Create a Profile Card",
+      language: "html",
+      difficulty: "intermediate",
+      points: 25,
+      description: "Combine HTML and CSS to create a simple profile card.",
+      instructions: [
+        "Create a container for a profile card.",
+        "Add a name and a short description.",
+        "Use CSS to add padding, a background color, and rounded corners.",
+      ],
+      starterCode: `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <style>
+        /* Add your profile card styles */
+
+    </style>
+</head>
+<body>
+
+    <!-- Create your profile card here -->
+
+</body>
+</html>`,
+      expectedOutput: "Profile card",
+    },
+  ];
+}
+
+// ==========================================================
+// 10. INITIALIZE EXERCISE LIBRARY
+// ==========================================================
+
+function initializeExerciseLibrary() {
+  let exercises = CodifyStorage.getExercises();
+
+  // Seed the library on the first visit.
+  if (exercises.length === 0) {
+    exercises = getDefaultExercises();
+    CodifyStorage.saveExercises(exercises);
+  }
+
+  updateLanguageExerciseCounts();
+  renderExercises();
+}
+
+// ==========================================================
+// 11. RENDER EXERCISES
+// ==========================================================
+
+function renderExercises() {
+  const exerciseList = document.getElementById("exerciseList");
+
+  if (!exerciseList) {
+    return;
+  }
+
+  const exercises = CodifyStorage.getExercises();
+
+  const filteredExercises = exercises.filter((exercise) => {
+    const matchesDifficulty =
+      activeDifficultyFilter === "all" ||
+      exercise.difficulty === activeDifficultyFilter;
+
+    const matchesLanguage =
+      activeLanguageFilter === "all" ||
+      exercise.language === activeLanguageFilter;
+
+    return matchesDifficulty && matchesLanguage;
+  });
+
+  if (filteredExercises.length === 0) {
+    exerciseList.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-state-icon">
+                    <i class="bi bi-search"></i>
+                </div>
+                <h3>No exercises found</h3>
+                <p>Try selecting another difficulty or programming language.</p>
+            </div>
+        `;
+    return;
+  }
+
+  exerciseList.innerHTML = filteredExercises
+    .map((exercise) => {
+      const languageName = getLanguageName(exercise.language);
+
+      const isCompleted = isExerciseCompleted(exercise.id);
+
+      return `
+            <article class="exercise-card">
+
+                <div class="exercise-card-header">
+                    <span class="exercise-language">
+                        ${escapeHTML(languageName)}
+                    </span>
+
+                    <span class="exercise-difficulty difficulty-${escapeHTML(exercise.difficulty)}">
+                        ${capitalize(exercise.difficulty)}
+                    </span>
+                </div>
+
+                <div class="exercise-card-body">
+                    <h3>${escapeHTML(exercise.title)}</h3>
+
+                    <p>${escapeHTML(exercise.description)}</p>
+                </div>
+
+                <div class="exercise-card-footer">
+
+                    <span class="exercise-points">
+                        <i class="bi bi-lightning-charge"></i>
+                        ${Number(exercise.points) || 0} Points
+                    </span>
+
+                    <button
+                        type="button"
+                        class="btn-primary-custom exercise-start-button"
+                        data-view-exercise="${escapeHTML(exercise.id)}"
+                    >
+                        ${isCompleted ? "Review Exercise" : "Start Exercise"}
+                        <i class="bi bi-arrow-right"></i>
+                    </button>
+
+                </div>
+
+            </article>
+        `;
+    })
+    .join("");
+}
+
+// ==========================================================
+// 12. DIFFICULTY FILTERS
+// ==========================================================
+
+function initializeExerciseFilters() {
+  const filterButtons = document.querySelectorAll("[data-filter]");
+
+  filterButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      activeDifficultyFilter = button.dataset.filter;
+
+      filterButtons.forEach((filterButton) => {
+        filterButton.classList.remove("active");
+      });
+
+      button.classList.add("active");
+
+      renderExercises();
+    });
+  });
+}
+
+// ==========================================================
+// 13. PROGRAMMING LANGUAGE FILTERS
+// ==========================================================
+
+function initializeLanguageFilters() {
+  document.querySelectorAll("[data-language]").forEach((link) => {
+    link.addEventListener("click", () => {
+      const selectedLanguage = link.dataset.language;
+
+      activeLanguageFilter = selectedLanguage;
+
+      activeDifficultyFilter = "all";
+
+      document.querySelectorAll("[data-filter]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.filter === "all");
+      });
+
+      renderExercises();
+
+      document.getElementById("exercises")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+  });
+
+  // View All Exercises links.
+  document.querySelectorAll('a[href="#all-exercises"]').forEach((link) => {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+
+      activeLanguageFilter = "all";
+      activeDifficultyFilter = "all";
+
+      document.querySelectorAll("[data-filter]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.filter === "all");
+      });
+
+      renderExercises();
+
+      document.getElementById("exercises")?.scrollIntoView({
+        behavior: "smooth",
+      });
+    });
+  });
+}
+
+// ==========================================================
+// 14. LANGUAGE EXERCISE COUNTS
+// ==========================================================
+
+function updateLanguageExerciseCounts() {
+  const exercises = CodifyStorage.getExercises();
+
+  document.querySelectorAll("[data-language-count]").forEach((element) => {
+    const language = element.dataset.languageCount;
+
+    const count = exercises.filter(
+      (exercise) => exercise.language === language,
+    ).length;
+
+    element.textContent = count;
+  });
+}
+
+// ==========================================================
+// 15. EXERCISE DETAILS MODAL
+// ==========================================================
+
+function initializeExerciseDetails() {
+  const exerciseList = document.getElementById("exerciseList");
+
+  if (!exerciseList) {
+    return;
+  }
+
+  exerciseList.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-view-exercise]");
+
+    if (!button) {
+      return;
+    }
+
+    const exerciseId = button.dataset.viewExercise;
+
+    const exercise = CodifyStorage.getExerciseById(exerciseId);
+
+    if (exercise) {
+      openExerciseDetails(exercise);
+    }
+  });
+}
+
+// ==========================================================
+// EXERCISE DETAILS + MONACO CODE EDITOR
+// ==========================================================
+
+function openExerciseDetails(exercise) {
+  let modal = document.getElementById("exerciseDetailsModal");
+
+  // Create modal if it does not exist.
+  if (!modal) {
+    modal = document.createElement("div");
+
+    modal.id = "exerciseDetailsModal";
+    modal.className = "modal fade";
+    modal.tabIndex = -1;
+    modal.setAttribute("aria-hidden", "true");
+
+    document.body.appendChild(modal);
+  }
+
+  // Dispose of the previous editor instance.
+  if (codifyMonacoEditor) {
+    codifyMonacoEditor.dispose();
+    codifyMonacoEditor = null;
+  }
+
+  const instructions = Array.isArray(exercise.instructions)
+    ? exercise.instructions
+    : [];
+
+  // Build modal content.
+  modal.innerHTML = `
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+
+            <div class="modal-content">
+
+                <!-- Modal Header -->
+                <div class="modal-header">
+
+                    <div>
+                        <span class="exercise-language">
+                            ${escapeHTML(getLanguageName(exercise.language))}
+                        </span>
+
+                        <h5 class="modal-title mt-2">
+                            ${escapeHTML(exercise.title)}
+                        </h5>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Close">
+                    </button>
+
+                </div>
+
+                <!-- Modal Body -->
+                <div class="modal-body">
+
+                    <!-- Exercise Information -->
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+
+                        <span class="badge text-bg-primary">
+                            ${capitalize(exercise.difficulty)}
+                        </span>
+
+                        <span class="badge text-bg-secondary">
+                            ${Number(exercise.points) || 0} Points
+                        </span>
+
+                    </div>
+
+                    <h6>Exercise Description</h6>
+
+                    <p>
+                        ${escapeHTML(exercise.description)}
+                    </p>
+
+                    <!-- Instructions -->
+                    <h6 class="mt-4">Instructions</h6>
+
+                    <ol class="exercise-instructions">
+
+                        ${instructions
+                          .map(
+                            (instruction) => `
+                            <li>${escapeHTML(instruction)}</li>
+                        `,
+                          )
+                          .join("")}
+
+                    </ol>
+
+                    <!-- Editor Heading -->
+                    <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+
+                        <h6 class="mb-0">
+                            <i class="bi bi-code-slash me-2"></i>
+                            Code Editor
+                        </h6>
+
+                        <span class="text-secondary small">
+                            ${escapeHTML(getLanguageName(exercise.language))}
+                        </span>
+
+                    </div>
+
+                    <!-- Monaco Editor Container -->
+                    <div
+                        id="monacoEditorContainer"
+                        class="monaco-editor-container">
+                    </div>
+
+                    <!-- Editor Information -->
+                    <div class="d-flex justify-content-between align-items-center mt-2">
+
+                        <small class="text-secondary">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Your code is editable.
+                        </small>
+
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-outline-secondary"
+                            id="resetExerciseCode">
+
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>
+                            Reset Code
+
+                        </button>
+
+                    </div>
+
+                    <div class="alert alert-info mt-3 mb-0">
+
+                        <i class="bi bi-info-circle me-2"></i>
+
+                        Code execution and submission will be connected
+                        in the next development stage.
+
+                    </div>
+
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="modal-footer">
+
+                    <button
+                        type="button"
+                        class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+                        Close
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+    `;
+
+  // Open Bootstrap modal.
+  const modalInstance = bootstrap.Modal.getOrCreateInstance(modal);
+
+  // Initialize Monaco only after the modal is visible.
+  modal.addEventListener(
+    "shown.bs.modal",
+    async function () {
+      const editorContainer = document.getElementById("monacoEditorContainer");
+
+      if (!editorContainer) {
+        return;
+      }
+
+      try {
+        const monaco = await loadMonacoEditor();
+
+        // Ensure the modal/editor still exists.
+        if (!editorContainer.isConnected) {
+          return;
+        }
+
+        const currentTheme =
+          document.documentElement.getAttribute("data-theme");
+
+        // Create Monaco Editor.
+        codifyMonacoEditor = monaco.editor.create(editorContainer, {
+          value: exercise.starterCode || "",
+
+          language: getMonacoLanguage(exercise.language),
+
+          theme: currentTheme === "light" ? "vs" : "vs-dark",
+
+          automaticLayout: true,
+
+          fontSize: 14,
+
+          fontFamily: "Consolas, 'Courier New', monospace",
+
+          fontLigatures: true,
+
+          minimap: {
+            enabled: false,
+          },
+
+          lineNumbers: "on",
+
+          roundedSelection: false,
+
+          scrollBeyondLastLine: false,
+
+          wordWrap: "on",
+
+          tabSize: 4,
+
+          insertSpaces: true,
+
+          renderLineHighlight: "all",
+
+          padding: {
+            top: 15,
+            bottom: 15,
+          },
+
+          cursorBlinking: "smooth",
+
+          smoothScrolling: true,
+
+          suggestOnTriggerCharacters: true,
+
+          quickSuggestions: true,
+        });
+
+        console.log("Monaco Editor initialized:", exercise.title);
+
+        // Reset starter code.
+        const resetButton = document.getElementById("resetExerciseCode");
+
+        if (resetButton) {
+          resetButton.addEventListener("click", function () {
+            const confirmed = confirm(
+              "Reset your code to the original starter code?",
+            );
+
+            if (confirmed && codifyMonacoEditor) {
+              codifyMonacoEditor.setValue(exercise.starterCode || "");
+            }
+          });
+        }
+      } catch (error) {
+        console.error("Monaco Editor initialization error:", error);
+
+        editorContainer.innerHTML = `
+                <div class="p-4 text-danger">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    Unable to load Monaco Editor.
+                    Please check your internet connection and refresh the page.
+                </div>
+            `;
+      }
+    },
+    { once: true },
+  );
+
+  modalInstance.show();
+}
+
+// ==========================================================
+// 16. DASHBOARD STATISTICS
 // ==========================================================
 
 function initializeDashboardStatistics() {
+  if (!currentCodifyUser) {
+    return;
+  }
+
+  const progress = CodifyStorage.getUserProgress(currentCodifyUser.userId);
+
+  const submissions = CodifyStorage.getSubmissions().filter(
+    (submission) => submission.userId === currentCodifyUser.userId,
+  );
+
+  const completedExercises = Array.isArray(progress.completedExercises)
+    ? progress.completedExercises
+    : [];
+
+  const successfulSubmissions = submissions.filter(
+    (submission) => submission.status === "passed",
+  ).length;
+
+  const totalSubmissions = submissions.length;
+
+  const accuracy =
+    totalSubmissions > 0
+      ? Math.round((successfulSubmissions / totalSubmissions) * 100)
+      : 0;
+
   const statistics = {
-    completed: 0,
-    points: 0,
-    streak: 0,
-    accuracy: 0,
+    completed: completedExercises.length,
+    points: Number(progress.points) || 0,
+    streak: calculateLearningStreak(submissions),
+    accuracy: accuracy + "%",
   };
 
   Object.entries(statistics).forEach(([key, value]) => {
@@ -299,10 +1193,340 @@ function initializeDashboardStatistics() {
 }
 
 // ==========================================================
-// 10. PREVENT UNAUTHORIZED DASHBOARD ACCESS
+// 17. LEARNING STREAK
 // ==========================================================
 
-// Recheck the session when the user returns to the page.
+function calculateLearningStreak(submissions) {
+  if (!submissions.length) {
+    return 0;
+  }
+
+  const activityDates = [
+    ...new Set(
+      submissions
+        .map((submission) => {
+          if (!submission.submittedAt) {
+            return null;
+          }
+
+          return new Date(submission.submittedAt).toISOString().slice(0, 10);
+        })
+        .filter(Boolean),
+    ),
+  ]
+    .sort()
+    .reverse();
+
+  if (!activityDates.length) {
+    return 0;
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const todayString = today.toISOString().slice(0, 10);
+
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  const yesterdayString = yesterday.toISOString().slice(0, 10);
+
+  if (
+    activityDates[0] !== todayString &&
+    activityDates[0] !== yesterdayString
+  ) {
+    return 0;
+  }
+
+  let streak = 0;
+  let expectedDate = new Date(activityDates[0] + "T00:00:00");
+
+  for (const dateString of activityDates) {
+    const currentDate = new Date(dateString + "T00:00:00");
+
+    if (currentDate.getTime() !== expectedDate.getTime()) {
+      break;
+    }
+
+    streak++;
+
+    expectedDate.setDate(expectedDate.getDate() - 1);
+  }
+
+  return streak;
+}
+
+// ==========================================================
+// 18. PROGRESS OVERVIEW
+// ==========================================================
+
+function initializeProgressOverview() {
+  if (!currentCodifyUser) {
+    return;
+  }
+
+  const exercises = CodifyStorage.getExercises();
+
+  const progress = CodifyStorage.getUserProgress(currentCodifyUser.userId);
+
+  const completedExercises = Array.isArray(progress.completedExercises)
+    ? progress.completedExercises
+    : [];
+
+  const totalExercises = exercises.length;
+
+  const overallPercentage =
+    totalExercises > 0
+      ? Math.round((completedExercises.length / totalExercises) * 100)
+      : 0;
+
+  updateProgressElement("overall", overallPercentage);
+
+  ["java", "javascript", "c", "html"].forEach((language) => {
+    const languageExercises = exercises.filter(
+      (exercise) => exercise.language === language,
+    );
+
+    const completedForLanguage = languageExercises.filter((exercise) =>
+      completedExercises.includes(exercise.id),
+    ).length;
+
+    const percentage =
+      languageExercises.length > 0
+        ? Math.round((completedForLanguage / languageExercises.length) * 100)
+        : 0;
+
+    updateProgressElement(language, percentage);
+  });
+}
+
+function updateProgressElement(key, percentage) {
+  const textElement = document.querySelector(`[data-progress="${key}"]`);
+
+  const barElement = document.querySelector(`[data-progress-bar="${key}"]`);
+
+  if (textElement) {
+    textElement.textContent = percentage + "%";
+  }
+
+  if (barElement) {
+    barElement.style.width = percentage + "%";
+  }
+}
+
+// ==========================================================
+// 19. RECENT ACTIVITY
+// ==========================================================
+
+function initializeRecentActivity() {
+  const activityList = document.getElementById("activityList");
+
+  if (!activityList || !currentCodifyUser) {
+    return;
+  }
+
+  const submissions = CodifyStorage.getSubmissions()
+    .filter((submission) => {
+      return submission.userId === currentCodifyUser.userId;
+    })
+    .sort((a, b) => {
+      return new Date(b.submittedAt) - new Date(a.submittedAt);
+    })
+    .slice(0, 5);
+
+  if (!submissions.length) {
+    activityList.innerHTML = `
+            <div class="empty-state activity-empty">
+                <div class="empty-state-icon">
+                    <i class="bi bi-clock-history"></i>
+                </div>
+                <h3>No recent activity</h3>
+                <p>Your completed exercises and submissions will appear here.</p>
+            </div>
+        `;
+    return;
+  }
+
+  activityList.innerHTML = submissions
+    .map((submission) => {
+      const exercise = CodifyStorage.getExerciseById(submission.exerciseId);
+
+      const title = exercise ? exercise.title : "Exercise submission";
+
+      const passed = submission.status === "passed";
+
+      const date = submission.submittedAt
+        ? new Date(submission.submittedAt).toLocaleString()
+        : "Recently";
+
+      return `
+            <div class="activity-item">
+                <div class="activity-icon">
+                    <i class="bi ${passed ? "bi-check-circle" : "bi-code-slash"}"></i>
+                </div>
+
+                <div class="activity-information">
+                    <strong>${escapeHTML(title)}</strong>
+                    <span>${escapeHTML(date)}</span>
+                </div>
+
+                <span class="activity-status">
+                    ${passed ? "Passed" : "Attempted"}
+                </span>
+            </div>
+        `;
+    })
+    .join("");
+}
+
+// ==========================================================
+// 20. ACHIEVEMENTS
+// ==========================================================
+
+function initializeAchievements() {
+  if (!currentCodifyUser) {
+    return;
+  }
+
+  const progress = CodifyStorage.getUserProgress(currentCodifyUser.userId);
+
+  const completedCount = Array.isArray(progress.completedExercises)
+    ? progress.completedExercises.length
+    : 0;
+
+  const achievements = [
+    {
+      title: "First Steps",
+      description: "Complete your first exercise.",
+      icon: "bi-flag",
+      unlocked: completedCount >= 1,
+    },
+    {
+      title: "Code Enthusiast",
+      description: "Complete 10 exercises.",
+      icon: "bi-lightning-charge",
+      unlocked: completedCount >= 10,
+    },
+    {
+      title: "Problem Solver",
+      description: "Complete 25 exercises.",
+      icon: "bi-trophy",
+      unlocked: completedCount >= 25,
+    },
+  ];
+
+  const achievementGrid = document.querySelector(".achievement-grid");
+
+  if (!achievementGrid) {
+    return;
+  }
+
+  achievementGrid.innerHTML = achievements
+    .map(
+      (achievement) => `
+        <div class="achievement-card ${achievement.unlocked ? "" : "locked"}">
+
+            <div class="achievement-icon">
+                <i class="bi ${achievement.icon}"></i>
+            </div>
+
+            <div>
+                <h3>${achievement.title}</h3>
+                <p>${achievement.description}</p>
+            </div>
+
+            <span class="achievement-status">
+                ${achievement.unlocked ? "Unlocked" : "Locked"}
+            </span>
+
+        </div>
+    `,
+    )
+    .join("");
+}
+
+// ==========================================================
+// 21. ADMINISTRATOR STATISTICS
+// ==========================================================
+
+function initializeAdminStatistics() {
+  if (!currentCodifyUser || currentCodifyUser.role !== "admin") {
+    return;
+  }
+
+  const statistics = {
+    users: CodifyStorage.getUsers().length,
+    exercises: CodifyStorage.getExercises().length,
+    submissions: CodifyStorage.getSubmissions().length,
+  };
+
+  Object.entries(statistics).forEach(([key, value]) => {
+    const element = document.querySelector(`[data-admin-stat="${key}"]`);
+
+    if (element) {
+      element.textContent = value;
+    }
+  });
+}
+
+// ==========================================================
+// 22. EXERCISE COMPLETION CHECK
+// ==========================================================
+
+function isExerciseCompleted(exerciseId) {
+  if (!currentCodifyUser) {
+    return false;
+  }
+
+  const progress = CodifyStorage.getUserProgress(currentCodifyUser.userId);
+
+  return (
+    Array.isArray(progress.completedExercises) &&
+    progress.completedExercises.includes(exerciseId)
+  );
+}
+
+// ==========================================================
+// 23. HELPER FUNCTIONS
+// ==========================================================
+
+function getLanguageName(language) {
+  const languages = {
+    java: "Java",
+    javascript: "JavaScript",
+    c: "C Programming",
+    html: "HTML & CSS",
+  };
+
+  return languages[language] || language;
+}
+
+function capitalize(value) {
+  return (
+    String(value || "")
+      .charAt(0)
+      .toUpperCase() + String(value || "").slice(1)
+  );
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => {
+    const entities = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+
+    return entities[character];
+  });
+}
+
+// ==========================================================
+// 24. PREVENT UNAUTHORIZED DASHBOARD ACCESS
+// ==========================================================
+
 window.addEventListener("pageshow", function () {
   const session = CodifyStorage.getSession();
 

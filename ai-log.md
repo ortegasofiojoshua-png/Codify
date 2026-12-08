@@ -1,4 +1,5 @@
 # AI Log
+
 <!--
 This file is your record of how you worked with AI (Gemini, ChatGPT, or Claude).
 Using AI is allowed. Hiding it is not. This log shows your instructor that YOU
@@ -41,10 +42,11 @@ EXAMPLE:
 Minimum of 5 meaningful AI logs.
 -->
 
-## Entry 1: [Date]
-- **User story:**
-- **What I asked:**
-- **What the AI suggested:**
-- **What I changed or rejected, and why:**
-- **How I tested it:**
-- **What I learned:**
+## Entry 1: December 7, 2026
+
+- **User story:** Implement Authentication and User Access
+- **What I asked:** I asked the AI to implement user authentication, registration, login, session validation, and separate student and administrator access.
+- **What the AI suggested:** I asked the AI to implement user authentication, registration, login, session validation, and separate student and administrator access.
+- **What I changed or rejected, and why:** I chose a local storage-based implementation after encountering problems setting up Apache with XAMPP. I decided to continue development without a PHP/MySQL backend.
+- **How I tested it:** I tested account registration and login, including the administrator access code. I also checked whether the dashboard displayed the appropriate access based on the account role.
+- **What I learned:** Local storage can store application data in the browser, but it is not a secure replacement for server-side authentication and databases.

@@ -1817,6 +1817,329 @@ html[data-theme="light"] * {
   scrollbar-color: #cbd5e1 #f8fafc;
 }
 
+/* ==========================================================
+   CODIFY - ADMIN EXERCISE MANAGEMENT
+   ========================================================== */
+
+/* Main section */
+.admin-management-section {
+  width: 100%;
+  margin-top: 35px;
+  padding: 28px;
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.2));
+  border-radius: 16px;
+  background: var(--card-bg, #1c1c1c);
+}
+
+.admin-management-section[hidden] {
+  display: none !important;
+}
+
+.admin-management-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+  margin-bottom: 25px;
+}
+
+.admin-management-header h2 {
+  margin: 0 0 6px;
+  font-size: 1.45rem;
+  font-weight: 700;
+}
+
+.admin-management-header p {
+  margin: 0;
+  color: var(--text-muted, #999);
+  font-size: 0.9rem;
+}
+
+/* Management statistics */
+.admin-management-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 25px;
+}
+
+.admin-management-stat {
+  padding: 18px;
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.2));
+  border-radius: 12px;
+  background: var(--section-bg, rgba(128, 128, 128, 0.05));
+}
+
+.admin-management-stat span {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text-muted, #999);
+  font-size: 0.85rem;
+}
+
+.admin-management-stat h3 {
+  margin: 0;
+  font-size: 1.7rem;
+  font-weight: 700;
+}
+
+/* Search and filters */
+.admin-exercise-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.admin-exercise-search {
+  flex: 1;
+  min-width: 220px;
+}
+
+.admin-exercise-toolbar .form-control,
+.admin-exercise-toolbar .form-select {
+  min-height: 42px;
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.25));
+  background-color: var(--input-bg, #252525);
+  color: var(--text-color, #fff);
+}
+
+.admin-exercise-toolbar .form-control:focus,
+.admin-exercise-toolbar .form-select:focus {
+  border-color: #3478e5;
+  box-shadow: 0 0 0 0.2rem rgba(52, 120, 229, 0.15);
+}
+
+/* Table container */
+.admin-exercise-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.2));
+  border-radius: 12px;
+}
+
+.admin-exercise-table {
+  width: 100%;
+  min-width: 750px;
+  margin: 0;
+  vertical-align: middle;
+  color: var(--text-color, #fff);
+}
+
+.admin-exercise-table thead th {
+  padding: 15px;
+  border-bottom: 1px solid var(--border-color, rgba(128, 128, 128, 0.2));
+  background: var(--section-bg, rgba(128, 128, 128, 0.08));
+  color: var(--text-muted, #aaa);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.admin-exercise-table tbody td {
+  padding: 15px;
+  border-bottom: 1px solid var(--border-color, rgba(128, 128, 128, 0.12));
+  background: transparent;
+  color: var(--text-color, #fff);
+  font-size: 0.88rem;
+}
+
+.admin-exercise-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.admin-exercise-table tbody tr:hover td {
+  background: rgba(128, 128, 128, 0.04);
+}
+
+.admin-exercise-title {
+  font-weight: 600;
+}
+
+.admin-exercise-description {
+  display: block;
+  max-width: 280px;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--text-muted, #999);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Difficulty labels */
+.admin-difficulty-badge {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.admin-difficulty-badge.beginner {
+  background: rgba(25, 135, 84, 0.15);
+  color: #35c985;
+}
+
+.admin-difficulty-badge.intermediate {
+  background: rgba(255, 193, 7, 0.15);
+  color: #e6b93f;
+}
+
+.admin-difficulty-badge.advanced {
+  background: rgba(220, 53, 69, 0.15);
+  color: #f07883;
+}
+
+/* Table action buttons */
+.admin-exercise-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.admin-exercise-actions .btn {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+}
+
+/* Empty state */
+.admin-exercise-empty {
+  padding: 45px 20px;
+  text-align: center;
+  color: var(--text-muted, #999);
+}
+
+.admin-exercise-empty i {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 2.5rem;
+  opacity: 0.6;
+}
+
+.admin-exercise-empty h5 {
+  margin-bottom: 6px;
+  color: var(--text-color, #fff);
+}
+
+/* Add/Edit Exercise modal */
+#manageExerciseModal .modal-content {
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.2));
+  border-radius: 14px;
+  background: var(--card-bg, #1c1c1c);
+  color: var(--text-color, #fff);
+}
+
+#manageExerciseModal .modal-header,
+#manageExerciseModal .modal-footer {
+  border-color: var(--border-color, rgba(128, 128, 128, 0.2));
+}
+
+#manageExerciseModal .modal-title {
+  font-weight: 700;
+}
+
+#manageExerciseModal .form-label {
+  margin-bottom: 7px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+#manageExerciseModal .form-control,
+#manageExerciseModal .form-select {
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.25));
+  background-color: var(--input-bg, #252525);
+  color: var(--text-color, #fff);
+}
+
+#manageExerciseModal .form-control:focus,
+#manageExerciseModal .form-select:focus {
+  border-color: #3478e5;
+  box-shadow: 0 0 0 0.2rem rgba(52, 120, 229, 0.15);
+}
+
+#manageExerciseModal textarea {
+  resize: vertical;
+}
+
+#manageExerciseModal .form-text {
+  color: var(--text-muted, #999);
+}
+
+/* Light theme */
+[data-theme="light"] .admin-management-section,
+[data-theme="light"] #manageExerciseModal .modal-content {
+  background: #ffffff;
+  color: #212529;
+}
+
+[data-theme="light"] .admin-management-stat {
+  background: #f8f9fa;
+}
+
+[data-theme="light"] .admin-exercise-table thead th {
+  background: #f1f3f5;
+  color: #6c757d;
+}
+
+[data-theme="light"] .admin-exercise-table tbody td {
+  color: #212529;
+}
+
+[data-theme="light"] #manageExerciseModal .form-control,
+[data-theme="light"] #manageExerciseModal .form-select,
+[data-theme="light"] .admin-exercise-toolbar .form-control,
+[data-theme="light"] .admin-exercise-toolbar .form-select {
+  background-color: #fff;
+  color: #212529;
+}
+
+/* Responsive layout */
+@media (max-width: 992px) {
+  .admin-management-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 576px) {
+  .admin-management-section {
+    padding: 18px;
+  }
+
+  .admin-management-header {
+    align-items: flex-start;
+  }
+
+  .admin-management-header .btn {
+    width: 100%;
+  }
+
+  .admin-management-stats {
+    gap: 10px;
+  }
+
+  .admin-management-stat {
+    padding: 14px;
+  }
+
+  .admin-management-stat h3 {
+    font-size: 1.4rem;
+  }
+
+  .admin-exercise-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-exercise-search {
+    min-width: 100%;
+  }
+}
+
 /* ==================================================
    END OF CODIFY APP STYLESHEET
 ================================================== */

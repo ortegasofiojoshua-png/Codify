@@ -1164,25 +1164,22 @@ function openExerciseDetails(exercise) {
 // ==========================================================
 
 function initializeDashboardStatistics() {
-  if (!currentCodifyUser) {
-    return;
-  }
+  if (!currentCodifyUser) return;
 
-  const progress = CodifyStorage.getUserProgress(currentCodifyUser.userId);
+  const userId = currentCodifyUser.userId;
 
-  const submissions = CodifyStorage.getSubmissions().filter(
-    (submission) => submission.userId === currentCodifyUser.userId,
-  );
+  const progress = CodifyStorage.getUserProgress(userId);
+  const submissions = CodifyStorage.getUserSubmissions(userId);
 
   const completedExercises = Array.isArray(progress.completedExercises)
     ? progress.completedExercises
     : [];
 
-  const successfulSubmissions = submissions.filter(
-    (submission) => submission.status === "passed",
-  ).length;
-
   const totalSubmissions = submissions.length;
+
+  const successfulSubmissions = submissions.filter((submission) =>
+    isSubmissionCorrect(submission),
+  ).length;
 
   const accuracy =
     totalSubmissions > 0
@@ -1206,23 +1203,40 @@ function initializeDashboardStatistics() {
 }
 
 // ==========================================================
-// 17. LEARNING STREAK
+// 17. SUBMISSION STATUS HELPER
+// ==========================================================
+
+function isSubmissionCorrect(submission) {
+  if (!submission) return false;
+
+  return (
+    submission.isCorrect === true ||
+    submission.status === "passed" ||
+    submission.status === "completed"
+  );
+}
+
+// ==========================================================
+// 18. LEARNING STREAK
 // ==========================================================
 
 function calculateLearningStreak(submissions) {
-  if (!submissions.length) {
+  if (!Array.isArray(submissions) || submissions.length === 0) {
     return 0;
   }
 
+  // Get unique submission dates using the user's local timezone.
   const activityDates = [
     ...new Set(
       submissions
         .map((submission) => {
-          if (!submission.submittedAt) {
-            return null;
-          }
+          if (!submission.submittedAt) return null;
 
-          return new Date(submission.submittedAt).toISOString().slice(0, 10);
+          const date = new Date(submission.submittedAt);
+
+          if (isNaN(date.getTime())) return null;
+
+          return getLocalDateString(date);
         })
         .filter(Boolean),
     ),
@@ -1230,20 +1244,22 @@ function calculateLearningStreak(submissions) {
     .sort()
     .reverse();
 
-  if (!activityDates.length) {
+  if (activityDates.length === 0) {
     return 0;
   }
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const todayString = today.toISOString().slice(0, 10);
+  const todayString = getLocalDateString(today);
 
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
 
-  const yesterdayString = yesterday.toISOString().slice(0, 10);
+  const yesterdayString = getLocalDateString(yesterday);
 
+  // A streak remains active if the latest activity was today
+  // or yesterday.
   if (
     activityDates[0] !== todayString &&
     activityDates[0] !== yesterdayString
@@ -1252,7 +1268,8 @@ function calculateLearningStreak(submissions) {
   }
 
   let streak = 0;
-  let expectedDate = new Date(activityDates[0] + "T00:00:00");
+
+  const expectedDate = new Date(activityDates[0] + "T00:00:00");
 
   for (const dateString of activityDates) {
     const currentDate = new Date(dateString + "T00:00:00");
@@ -1270,13 +1287,25 @@ function calculateLearningStreak(submissions) {
 }
 
 // ==========================================================
-// 18. PROGRESS OVERVIEW
+// 19. LOCAL DATE HELPER
+// ==========================================================
+
+function getLocalDateString(date) {
+  const year = date.getFullYear();
+
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+// ==========================================================
+// 20. PROGRESS OVERVIEW
 // ==========================================================
 
 function initializeProgressOverview() {
-  if (!currentCodifyUser) {
-    return;
-  }
+  if (!currentCodifyUser) return;
 
   const exercises = CodifyStorage.getExercises();
 
@@ -1324,39 +1353,42 @@ function updateProgressElement(key, percentage) {
 
   if (barElement) {
     barElement.style.width = percentage + "%";
+    barElement.setAttribute("aria-valuenow", percentage);
   }
 }
 
 // ==========================================================
-// 19. RECENT ACTIVITY
+// 21. RECENT ACTIVITY
 // ==========================================================
 
 function initializeRecentActivity() {
   const activityList = document.getElementById("activityList");
 
-  if (!activityList || !currentCodifyUser) {
-    return;
-  }
+  if (!activityList || !currentCodifyUser) return;
 
-  const submissions = CodifyStorage.getSubmissions()
-    .filter((submission) => {
-      return submission.userId === currentCodifyUser.userId;
-    })
+  const submissions = CodifyStorage.getUserSubmissions(currentCodifyUser.userId)
+    .filter((submission) => submission.submittedAt)
     .sort((a, b) => {
       return new Date(b.submittedAt) - new Date(a.submittedAt);
     })
     .slice(0, 5);
 
-  if (!submissions.length) {
+  if (submissions.length === 0) {
     activityList.innerHTML = `
             <div class="empty-state activity-empty">
                 <div class="empty-state-icon">
                     <i class="bi bi-clock-history"></i>
                 </div>
+
                 <h3>No recent activity</h3>
-                <p>Your completed exercises and submissions will appear here.</p>
+
+                <p>
+                    Your completed exercises and submissions
+                    will appear here.
+                </p>
             </div>
         `;
+
     return;
   }
 
@@ -1364,28 +1396,36 @@ function initializeRecentActivity() {
     .map((submission) => {
       const exercise = CodifyStorage.getExerciseById(submission.exerciseId);
 
-      const title = exercise ? exercise.title : "Exercise submission";
+      const title =
+        exercise?.title || submission.exerciseTitle || "Exercise submission";
 
-      const passed = submission.status === "passed";
+      const passed = isSubmissionCorrect(submission);
 
-      const date = submission.submittedAt
-        ? new Date(submission.submittedAt).toLocaleString()
-        : "Recently";
+      const submittedDate = new Date(submission.submittedAt);
+
+      const date = isNaN(submittedDate.getTime())
+        ? "Recently"
+        : submittedDate.toLocaleString();
 
       return `
             <div class="activity-item">
+
                 <div class="activity-icon">
-                    <i class="bi ${passed ? "bi-check-circle" : "bi-code-slash"}"></i>
+                    <i class="bi ${
+                      passed ? "bi-check-circle" : "bi-code-slash"
+                    }"></i>
                 </div>
 
                 <div class="activity-information">
                     <strong>${escapeHTML(title)}</strong>
+
                     <span>${escapeHTML(date)}</span>
                 </div>
 
                 <span class="activity-status">
                     ${passed ? "Passed" : "Attempted"}
                 </span>
+
             </div>
         `;
     })
@@ -1393,19 +1433,23 @@ function initializeRecentActivity() {
 }
 
 // ==========================================================
-// 20. ACHIEVEMENTS
+// 22. ACHIEVEMENTS
 // ==========================================================
 
 function initializeAchievements() {
-  if (!currentCodifyUser) {
-    return;
-  }
+  if (!currentCodifyUser) return;
 
   const progress = CodifyStorage.getUserProgress(currentCodifyUser.userId);
 
   const completedCount = Array.isArray(progress.completedExercises)
     ? progress.completedExercises.length
     : 0;
+
+  const submissions = CodifyStorage.getUserSubmissions(
+    currentCodifyUser.userId,
+  );
+
+  const streak = calculateLearningStreak(submissions);
 
   const achievements = [
     {
@@ -1426,13 +1470,17 @@ function initializeAchievements() {
       icon: "bi-trophy",
       unlocked: completedCount >= 25,
     },
+    {
+      title: "Consistency Champion",
+      description: "Maintain a 3-day learning streak.",
+      icon: "bi-calendar-check",
+      unlocked: streak >= 3,
+    },
   ];
 
   const achievementGrid = document.querySelector(".achievement-grid");
 
-  if (!achievementGrid) {
-    return;
-  }
+  if (!achievementGrid) return;
 
   achievementGrid.innerHTML = achievements
     .map(
@@ -1444,8 +1492,9 @@ function initializeAchievements() {
             </div>
 
             <div>
-                <h3>${achievement.title}</h3>
-                <p>${achievement.description}</p>
+                <h3>${escapeHTML(achievement.title)}</h3>
+
+                <p>${escapeHTML(achievement.description)}</p>
             </div>
 
             <span class="achievement-status">

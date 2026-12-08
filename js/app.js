@@ -1686,6 +1686,7 @@ function resetExerciseForm() {
   if (feedback) {
     feedback.textContent = "";
     feedback.className = "";
+    feedback.style.display = "none";
   }
 }
 
@@ -1825,11 +1826,20 @@ function updateExerciseManagementStatistics(exercises) {
     (exercise) => exercise.difficulty === "advanced",
   ).length;
 
-  document.getElementById("managedExerciseCount").textContent = total;
-  document.getElementById("managedBeginnerCount").textContent = beginner;
-  document.getElementById("managedIntermediateCount").textContent =
-    intermediate;
-  document.getElementById("managedAdvancedCount").textContent = advanced;
+  const statistics = {
+    managedExerciseCount: total,
+    managedBeginnerCount: beginner,
+    managedIntermediateCount: intermediate,
+    managedAdvancedCount: advanced,
+  };
+
+  Object.entries(statistics).forEach(([id, value]) => {
+    const element = document.getElementById(id);
+
+    if (element) {
+      element.textContent = value;
+    }
+  });
 }
 
 /* ----------------------------------------------------------
@@ -2131,6 +2141,7 @@ function showExerciseFormFeedback(message, className) {
 
   feedback.textContent = message;
   feedback.className = className;
+  feedback.style.display = "block";
 }
 
 // ==========================================================

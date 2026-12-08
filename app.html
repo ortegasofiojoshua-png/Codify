@@ -1029,25 +1029,21 @@
             class="modal fade"
             id="manageExerciseModal"
             tabindex="-1"
-            aria-labelledby="manageExerciseModalLabel"
+            aria-labelledby="manageExerciseModalTitle"
             aria-hidden="true"
           >
             <div
-              class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"
+              class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"
             >
               <div class="modal-content">
                 <div class="modal-header">
                   <div>
-                    <h5
-                      class="modal-title fw-bold"
-                      id="manageExerciseModalLabel"
-                    >
+                    <h5 class="modal-title" id="manageExerciseModalTitle">
                       Add New Exercise
                     </h5>
-
-                    <small class="text-muted">
-                      Configure the programming challenge details.
-                    </small>
+                    <p class="text-muted mb-0">
+                      Fill in the details of the programming challenge.
+                    </p>
                   </div>
 
                   <button
@@ -1060,52 +1056,26 @@
 
                 <form id="manageExerciseForm">
                   <div class="modal-body">
-                    <!-- Hidden Exercise ID -->
                     <input type="hidden" id="manageExerciseId" />
 
-                    <!-- Basic Information -->
-                    <h6 class="fw-bold mb-3">
-                      <i class="bi bi-info-circle me-2"></i>
-                      Basic Information
-                    </h6>
+                    <div class="mb-3">
+                      <label for="manageExerciseTitle" class="form-label">
+                        Exercise Title
+                      </label>
+                      <input
+                        type="text"
+                        class="form-control"
+                        id="manageExerciseTitle"
+                        placeholder="e.g. Calculate Two Numbers"
+                        required
+                      />
+                    </div>
 
-                    <div class="row g-3">
-                      <div class="col-md-8">
-                        <label for="manageExerciseTitle" class="form-label">
-                          Exercise Title
-                        </label>
-
-                        <input
-                          type="text"
-                          class="form-control"
-                          id="manageExerciseTitle"
-                          placeholder="e.g. Create a Simple Calculator"
-                          maxlength="100"
-                          required
-                        />
-                      </div>
-
-                      <div class="col-md-4">
-                        <label for="manageExercisePoints" class="form-label">
-                          Points
-                        </label>
-
-                        <input
-                          type="number"
-                          class="form-control"
-                          id="manageExercisePoints"
-                          min="1"
-                          max="1000"
-                          value="10"
-                          required
-                        />
-                      </div>
-
-                      <div class="col-md-6">
+                    <div class="row">
+                      <div class="col-md-4 mb-3">
                         <label for="manageExerciseLanguage" class="form-label">
                           Programming Language
                         </label>
-
                         <select
                           class="form-select"
                           id="manageExerciseLanguage"
@@ -1119,14 +1089,13 @@
                         </select>
                       </div>
 
-                      <div class="col-md-6">
+                      <div class="col-md-4 mb-3">
                         <label
                           for="manageExerciseDifficulty"
                           class="form-label"
                         >
                           Difficulty
                         </label>
-
                         <select
                           class="form-select"
                           id="manageExerciseDifficulty"
@@ -1139,32 +1108,34 @@
                         </select>
                       </div>
 
-                      <div class="col-12">
-                        <label
-                          for="manageExerciseDescription"
-                          class="form-label"
-                        >
-                          Description
+                      <div class="col-md-4 mb-3">
+                        <label for="manageExercisePoints" class="form-label">
+                          Points
                         </label>
-
-                        <textarea
+                        <input
+                          type="number"
                           class="form-control"
-                          id="manageExerciseDescription"
-                          rows="3"
-                          maxlength="500"
-                          placeholder="Describe what students need to accomplish..."
+                          id="manageExercisePoints"
+                          min="1"
+                          max="1000"
+                          value="10"
                           required
-                        ></textarea>
+                        />
                       </div>
                     </div>
 
-                    <hr class="my-4" />
-
-                    <!-- Instructions -->
-                    <h6 class="fw-bold mb-3">
-                      <i class="bi bi-list-ol me-2"></i>
-                      Exercise Instructions
-                    </h6>
+                    <div class="mb-3">
+                      <label for="manageExerciseDescription" class="form-label">
+                        Description
+                      </label>
+                      <textarea
+                        class="form-control"
+                        id="manageExerciseDescription"
+                        rows="2"
+                        placeholder="Briefly describe the coding challenge."
+                        required
+                      ></textarea>
+                    </div>
 
                     <div class="mb-3">
                       <label
@@ -1173,50 +1144,31 @@
                       >
                         Instructions
                       </label>
-
                       <textarea
                         class="form-control"
                         id="manageExerciseInstructions"
                         rows="5"
-                        placeholder="Enter one instruction per line..."
+                        placeholder="Enter one instruction per line."
                         required
                       ></textarea>
-
                       <small class="text-muted">
                         Each line will become a separate instruction.
                       </small>
                     </div>
 
-                    <hr class="my-4" />
-
-                    <!-- Starter Code -->
-                    <h6 class="fw-bold mb-3">
-                      <i class="bi bi-code-square me-2"></i>
-                      Starter Code
-                    </h6>
-
                     <div class="mb-3">
                       <label for="manageExerciseStarterCode" class="form-label">
                         Starter Code
                       </label>
-
                       <textarea
                         class="form-control"
                         id="manageExerciseStarterCode"
-                        rows="12"
+                        rows="7"
+                        placeholder="Enter the initial code students will receive."
                         spellcheck="false"
-                        placeholder="Enter the initial code students will work with..."
                         required
                       ></textarea>
                     </div>
-
-                    <hr class="my-4" />
-
-                    <!-- Expected Output -->
-                    <h6 class="fw-bold mb-3">
-                      <i class="bi bi-terminal me-2"></i>
-                      Expected Output
-                    </h6>
 
                     <div class="mb-3">
                       <label
@@ -1225,22 +1177,16 @@
                       >
                         Expected Output
                       </label>
-
                       <textarea
                         class="form-control"
                         id="manageExerciseExpectedOutput"
                         rows="3"
-                        placeholder="Enter the exact expected program output..."
+                        placeholder="Enter the expected program output."
+                        spellcheck="false"
                         required
                       ></textarea>
-
-                      <small class="text-muted">
-                        The submitted program output will be compared with this
-                        value.
-                      </small>
                     </div>
 
-                    <!-- Form Feedback -->
                     <div
                       id="manageExerciseFeedback"
                       class="alert d-none"
@@ -1251,7 +1197,7 @@
                   <div class="modal-footer">
                     <button
                       type="button"
-                      class="btn btn-outline-secondary"
+                      class="btn btn-secondary"
                       data-bs-dismiss="modal"
                     >
                       Cancel
@@ -1259,10 +1205,10 @@
 
                     <button
                       type="submit"
-                      class="btn btn-primary"
+                      class="btn-primary-custom"
                       id="saveManagedExerciseButton"
                     >
-                      <i class="bi bi-save me-1"></i>
+                      <i class="bi bi-check-lg"></i>
                       Save Exercise
                     </button>
                   </div>

@@ -1439,113 +1439,6 @@ img {
    MONACO CODE EDITOR
 ========================================================== */
 
-.monaco-editor-container {
-  width: 100%;
-  height: 430px;
-  min-height: 320px;
-  overflow: hidden;
-  border: 1px solid rgba(128, 128, 128, 0.35);
-  border-radius: 10px;
-  background: #1e1e1e;
-}
-
-/* Editor container inside the exercise modal */
-#exerciseDetailsModal .modal-body {
-  overflow-x: hidden;
-}
-
-#exerciseDetailsModal .exercise-instructions {
-  padding-left: 22px;
-  line-height: 1.9;
-}
-
-#exerciseDetailsModal .exercise-instructions li {
-  padding-left: 5px;
-  margin-bottom: 5px;
-}
-
-#exerciseDetailsModal .modal-dialog {
-  max-width: 1100px;
-}
-
-/* Smaller screens */
-@media (max-width: 768px) {
-  .monaco-editor-container {
-    height: 350px;
-    min-height: 280px;
-  }
-}
-
-/* =========================================
-   CODE EDITOR WORKSPACE
-========================================= */
-
-.monaco-editor-container {
-  width: 100%;
-  height: 430px;
-  min-height: 320px;
-  overflow: hidden;
-  border: 1px solid rgba(128, 128, 128, 0.35);
-  border-radius: 10px;
-  background: #1e1e1e;
-}
-
-.exercise-output {
-  min-height: 130px;
-  max-height: 300px;
-  overflow-y: auto;
-  padding: 15px;
-  border: 1px solid rgba(128, 128, 128, 0.25);
-  border-radius: 8px;
-  background: #111827;
-  color: #d1d5db;
-  font-family: Consolas, "Courier New", monospace;
-  font-size: 13px;
-  line-height: 1.7;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.exercise-output.error {
-  color: #ff7777;
-}
-
-.exercise-output.success {
-  color: #65d99a;
-}
-
-#exerciseDetailsModal .modal-dialog {
-  max-width: 1100px;
-}
-
-#exerciseDetailsModal .modal-body {
-  overflow-x: hidden;
-}
-
-#exerciseDetailsModal .exercise-instructions {
-  padding-left: 5px;
-  line-height: 1.9;
-}
-
-#exerciseDetailsModal .exercise-instructions ol {
-  padding-left: 22px;
-}
-
-#exerciseDetailsModal .exercise-instructions li {
-  margin-bottom: 5px;
-}
-
-@media (max-width: 768px) {
-  .monaco-editor-container {
-    height: 350px;
-    min-height: 280px;
-  }
-
-  .exercise-output {
-    min-height: 110px;
-  }
-}
-
 /* ==========================================================
    CODIFY - GLOBAL DARK AND LIGHT THEME TEXT FIX
 ========================================================== */
@@ -2137,6 +2030,278 @@ html[data-theme="light"] * {
 
   .admin-exercise-search {
     min-width: 100%;
+  }
+}
+
+/* ==========================================================
+   CODIFY - FINAL MODAL BODY AND FOOTER LAYOUT FIX
+   ========================================================== */
+
+#manageExerciseModal .modal-dialog {
+  height: calc(100vh - 40px);
+  max-height: calc(100vh - 40px);
+  margin: 20px auto;
+}
+
+#manageExerciseModal .modal-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+/* Header stays at the top */
+#manageExerciseModal .modal-header {
+  flex: 0 0 auto;
+}
+
+/* Form occupies the remaining modal space */
+#manageExerciseModal #manageExerciseForm {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Only the body scrolls */
+#manageExerciseModal #manageExerciseForm .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 20px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Footer stays below the scrolling body */
+#manageExerciseModal #manageExerciseForm .modal-footer {
+  position: static !important;
+  flex: 0 0 auto;
+  width: 100%;
+  margin: 0;
+  background: var(--card-bg, #1c1c1c);
+  border-top: 1px solid var(--border-color, rgba(128, 128, 128, 0.2));
+}
+
+/* Light theme */
+[data-theme="light"] #manageExerciseModal #manageExerciseForm .modal-footer {
+  background: #fff;
+}
+
+/* Mobile */
+@media (max-width: 576px) {
+  #manageExerciseModal .modal-dialog {
+    height: calc(100dvh - 20px);
+    max-height: calc(100dvh - 20px);
+    margin: 10px;
+  }
+}
+
+/* ==================================================
+   ADMIN EXERCISE MANAGEMENT
+================================================== */
+
+.admin-management-section {
+  margin-top: 35px;
+}
+
+.admin-management-section .section-header {
+  margin-bottom: 25px;
+}
+
+.admin-management-section .management-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.admin-management-section .management-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-management-section .management-filters input,
+.admin-management-section .management-filters select {
+  min-width: 170px;
+}
+
+.admin-management-section .management-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.admin-management-section .management-stat-card {
+  padding: 20px;
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.2));
+  border-radius: 12px;
+  background: var(--card-bg, #1e293b);
+}
+
+.admin-management-section .management-stat-card h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted, #94a3b8);
+}
+
+.admin-management-section .management-stat-card .stat-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+}
+
+.admin-management-section .table-responsive {
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.2));
+  border-radius: 12px;
+}
+
+.admin-management-section table {
+  margin-bottom: 0;
+  vertical-align: middle;
+}
+
+.admin-management-section th {
+  white-space: nowrap;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.admin-management-section td {
+  font-size: 13px;
+}
+
+.admin-management-section .exercise-title-cell {
+  min-width: 180px;
+  font-weight: 600;
+}
+
+.admin-management-section .exercise-action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.admin-management-section .exercise-action-buttons .btn {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.admin-management-section .empty-state {
+  padding: 35px 15px;
+  text-align: center;
+  color: var(--text-muted, #94a3b8);
+}
+
+/* ==================================================
+   ADD / EDIT EXERCISE MODAL
+================================================== */
+
+#manageExerciseModal .modal-dialog {
+  max-width: 750px;
+}
+
+#manageExerciseModal .modal-content {
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.2));
+  border-radius: 14px;
+  background: var(--card-bg, #1e293b);
+  color: var(--text-primary, #f8fafc);
+}
+
+#manageExerciseModal .modal-header,
+#manageExerciseModal .modal-footer {
+  border-color: var(--border-color, rgba(128, 128, 128, 0.2));
+}
+
+#manageExerciseModal .modal-title {
+  font-weight: 700;
+}
+
+#manageExerciseModal .form-label {
+  margin-bottom: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary, #f8fafc);
+}
+
+#manageExerciseModal .form-control,
+#manageExerciseModal .form-select {
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.3));
+  background-color: var(--input-bg, #111827);
+  color: var(--text-primary, #f8fafc);
+}
+
+#manageExerciseModal .form-control:focus,
+#manageExerciseModal .form-select:focus {
+  border-color: var(--primary, #3478e5);
+  box-shadow: 0 0 0 3px rgba(52, 120, 229, 0.15);
+}
+
+#manageExerciseModal textarea {
+  resize: vertical;
+}
+
+#manageExerciseModal .form-text {
+  color: var(--text-muted, #94a3b8);
+  font-size: 12px;
+}
+
+#manageExerciseFeedback {
+  display: none;
+  margin-bottom: 15px;
+}
+
+/* ==================================================
+   RESPONSIVE ADMIN MANAGEMENT
+================================================== */
+
+@media (max-width: 992px) {
+  .admin-management-section .management-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 576px) {
+  .admin-management-section .management-stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .admin-management-section .management-stat-card {
+    padding: 15px;
+  }
+
+  .admin-management-section .management-stat-card .stat-value {
+    font-size: 22px;
+  }
+
+  .admin-management-section .management-toolbar,
+  .admin-management-section .management-filters {
+    width: 100%;
+  }
+
+  .admin-management-section .management-filters input,
+  .admin-management-section .management-filters select {
+    width: 100%;
+  }
+
+  #manageExerciseModal .modal-dialog {
+    margin: 10px;
   }
 }
 

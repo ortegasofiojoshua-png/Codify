@@ -145,6 +145,7 @@ function initializeApp() {
   initializeRecentActivity();
   initializeAchievements();
   initializeAdminStatistics();
+  initializeExerciseManagement();
 
   console.log("Codify Dashboard Ready!");
 }
@@ -1596,6 +1597,541 @@ window.addEventListener("pageshow", function () {
     redirectToLogin();
   }
 });
+
+/* ==========================================================
+   CODIFY - ADMIN EXERCISE MANAGEMENT
+   Add, Edit, Delete, Search, and Filter Exercises
+   ========================================================== */
+
+/* ----------------------------------------------------------
+   1. INITIALIZE EXERCISE MANAGEMENT
+---------------------------------------------------------- */
+
+function initializeExerciseManagement() {
+  const managementSection = document.getElementById("manage-exercises");
+
+  // Only administrators can access exercise management.
+  if (!managementSection || currentCodifyUser?.role !== "admin") {
+    return;
+  }
+
+  const exerciseForm = document.getElementById("manageExerciseForm");
+  const addButton = document.getElementById("addExerciseButton");
+  const searchInput = document.getElementById("adminExerciseSearch");
+  const languageFilter = document.getElementById("adminLanguageFilter");
+  const difficultyFilter = document.getElementById("adminDifficultyFilter");
+  const tableBody = document.getElementById("adminExerciseTableBody");
+
+  if (!exerciseForm || !addButton || !tableBody) {
+    console.error("Codify: Exercise management elements were not found.");
+    return;
+  }
+
+  // Prevent duplicate event listeners.
+  if (managementSection.dataset.initialized === "true") {
+    renderManagedExercises();
+    return;
+  }
+
+  managementSection.dataset.initialized = "true";
+
+  // Add Exercise button.
+  addButton.addEventListener("click", resetExerciseForm);
+
+  // Save Exercise form.
+  exerciseForm.addEventListener("submit", saveManagedExercise);
+
+  // Search.
+  searchInput?.addEventListener("input", renderManagedExercises);
+
+  // Filters.
+  languageFilter?.addEventListener("change", renderManagedExercises);
+  difficultyFilter?.addEventListener("change", renderManagedExercises);
+
+  // Edit and Delete buttons.
+  tableBody.addEventListener("click", handleExerciseTableActions);
+
+  renderManagedExercises();
+}
+
+/* ----------------------------------------------------------
+   2. RESET EXERCISE FORM
+---------------------------------------------------------- */
+
+function resetExerciseForm() {
+  const form = document.getElementById("manageExerciseForm");
+
+  if (!form) return;
+
+  form.reset();
+
+  document.getElementById("manageExerciseId").value = "";
+
+  const modalTitle = document.querySelector(
+    "#manageExerciseModal .modal-title",
+  );
+
+  if (modalTitle) {
+    modalTitle.textContent = "Add New Exercise";
+  }
+
+  const saveButton = document.getElementById("saveManagedExerciseButton");
+
+  if (saveButton) {
+    saveButton.innerHTML = '<i class="bi bi-plus-circle me-2"></i>Add Exercise';
+  }
+
+  const feedback = document.getElementById("manageExerciseFeedback");
+
+  if (feedback) {
+    feedback.textContent = "";
+    feedback.className = "";
+  }
+}
+
+/* ----------------------------------------------------------
+   3. RENDER EXERCISE MANAGEMENT TABLE
+---------------------------------------------------------- */
+
+function renderManagedExercises() {
+  const tableBody = document.getElementById("adminExerciseTableBody");
+
+  if (!tableBody || typeof CodifyStorage === "undefined") return;
+
+  const exercises = CodifyStorage.getExercises() || [];
+
+  const searchTerm = (
+    document.getElementById("adminExerciseSearch")?.value || ""
+  )
+    .trim()
+    .toLowerCase();
+
+  const selectedLanguage =
+    document.getElementById("adminLanguageFilter")?.value || "all";
+
+  const selectedDifficulty =
+    document.getElementById("adminDifficultyFilter")?.value || "all";
+
+  // Apply search and filters.
+  const filteredExercises = exercises.filter((exercise) => {
+    const title = String(exercise.title || "").toLowerCase();
+    const description = String(exercise.description || "").toLowerCase();
+
+    const matchesSearch =
+      title.includes(searchTerm) || description.includes(searchTerm);
+
+    const matchesLanguage =
+      selectedLanguage === "all" || exercise.language === selectedLanguage;
+
+    const matchesDifficulty =
+      selectedDifficulty === "all" ||
+      exercise.difficulty === selectedDifficulty;
+
+    return matchesSearch && matchesLanguage && matchesDifficulty;
+  });
+
+  // Update management statistics.
+  updateExerciseManagementStatistics(exercises);
+
+  // Empty state.
+  const emptyState = document.getElementById("adminExerciseEmptyState");
+
+  if (emptyState) {
+    emptyState.hidden = filteredExercises.length > 0;
+  }
+
+  if (filteredExercises.length === 0) {
+    tableBody.innerHTML = "";
+    return;
+  }
+
+  // Generate table rows.
+  tableBody.innerHTML = filteredExercises
+    .map((exercise) => {
+      const id = escapeHTML(String(exercise.id));
+      const title = escapeHTML(exercise.title || "Untitled Exercise");
+      const description = escapeHTML(exercise.description || "");
+      const language = escapeHTML(getLanguageName(exercise.language));
+      const difficulty = escapeHTML(
+        String(exercise.difficulty || "beginner").toLowerCase(),
+      );
+
+      const points = Number(exercise.points) || 0;
+
+      return `
+            <tr>
+                <td>
+                    <div class="exercise-title-cell">${title}</div>
+                    <small class="admin-exercise-description">
+                        ${description}
+                    </small>
+                </td>
+
+                <td>${language}</td>
+
+                <td>
+                    <span class="admin-difficulty-badge ${difficulty}">
+                        ${capitalize(difficulty)}
+                    </span>
+                </td>
+
+                <td>${points} pts</td>
+
+                <td>
+                    <div class="exercise-action-buttons">
+                        <button
+                            type="button"
+                            class="btn btn-outline-primary btn-sm"
+                            data-action="edit"
+                            data-exercise-id="${id}"
+                            title="Edit Exercise"
+                        >
+                            <i class="bi bi-pencil-square"></i>
+                        </button>
+
+                        <button
+                            type="button"
+                            class="btn btn-outline-danger btn-sm"
+                            data-action="delete"
+                            data-exercise-id="${id}"
+                            title="Delete Exercise"
+                        >
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    })
+    .join("");
+}
+
+/* ----------------------------------------------------------
+   4. UPDATE EXERCISE MANAGEMENT STATISTICS
+---------------------------------------------------------- */
+
+function updateExerciseManagementStatistics(exercises) {
+  const total = exercises.length;
+
+  const beginner = exercises.filter(
+    (exercise) => exercise.difficulty === "beginner",
+  ).length;
+
+  const intermediate = exercises.filter(
+    (exercise) => exercise.difficulty === "intermediate",
+  ).length;
+
+  const advanced = exercises.filter(
+    (exercise) => exercise.difficulty === "advanced",
+  ).length;
+
+  document.getElementById("managedExerciseCount").textContent = total;
+  document.getElementById("managedBeginnerCount").textContent = beginner;
+  document.getElementById("managedIntermediateCount").textContent =
+    intermediate;
+  document.getElementById("managedAdvancedCount").textContent = advanced;
+}
+
+/* ----------------------------------------------------------
+   5. HANDLE EDIT AND DELETE ACTIONS
+---------------------------------------------------------- */
+
+function handleExerciseTableActions(event) {
+  const button = event.target.closest("button[data-action]");
+
+  if (!button) return;
+
+  const action = button.dataset.action;
+  const exerciseId = button.dataset.exerciseId;
+
+  if (!exerciseId) return;
+
+  if (action === "edit") {
+    editManagedExercise(exerciseId);
+  }
+
+  if (action === "delete") {
+    deleteManagedExercise(exerciseId);
+  }
+}
+
+/* ----------------------------------------------------------
+   6. EDIT EXERCISE
+---------------------------------------------------------- */
+
+function editManagedExercise(exerciseId) {
+  const exercise = CodifyStorage.getExerciseById(exerciseId);
+
+  if (!exercise) {
+    alert("Exercise not found.");
+    return;
+  }
+
+  resetExerciseForm();
+
+  document.getElementById("manageExerciseId").value = exercise.id;
+  document.getElementById("manageExerciseTitle").value = exercise.title || "";
+  document.getElementById("manageExercisePoints").value = exercise.points || 0;
+  document.getElementById("manageExerciseLanguage").value =
+    exercise.language || "";
+  document.getElementById("manageExerciseDifficulty").value =
+    exercise.difficulty || "beginner";
+  document.getElementById("manageExerciseDescription").value =
+    exercise.description || "";
+
+  document.getElementById("manageExerciseInstructions").value = Array.isArray(
+    exercise.instructions,
+  )
+    ? exercise.instructions.join("\n")
+    : exercise.instructions || "";
+
+  document.getElementById("manageExerciseStarterCode").value =
+    exercise.starterCode || "";
+
+  document.getElementById("manageExerciseExpectedOutput").value =
+    exercise.expectedOutput || "";
+
+  const modalTitle = document.querySelector(
+    "#manageExerciseModal .modal-title",
+  );
+
+  if (modalTitle) {
+    modalTitle.textContent = "Edit Exercise";
+  }
+
+  const saveButton = document.getElementById("saveManagedExerciseButton");
+
+  if (saveButton) {
+    saveButton.innerHTML = '<i class="bi bi-save me-2"></i>Save Changes';
+  }
+
+  const modalElement = document.getElementById("manageExerciseModal");
+
+  bootstrap.Modal.getOrCreateInstance(modalElement).show();
+}
+
+/* ----------------------------------------------------------
+   7. SAVE NEW OR UPDATED EXERCISE
+---------------------------------------------------------- */
+
+function saveManagedExercise(event) {
+  event.preventDefault();
+
+  if (currentCodifyUser?.role !== "admin") {
+    alert("You are not authorized to manage exercises.");
+    return;
+  }
+
+  const exerciseId = document.getElementById("manageExerciseId").value;
+
+  const title = document.getElementById("manageExerciseTitle").value.trim();
+  const points = Number(document.getElementById("manageExercisePoints").value);
+  const language = document.getElementById("manageExerciseLanguage").value;
+  const difficulty = document.getElementById("manageExerciseDifficulty").value;
+
+  const description = document
+    .getElementById("manageExerciseDescription")
+    .value.trim();
+
+  const instructions = document
+    .getElementById("manageExerciseInstructions")
+    .value.split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const starterCode = document.getElementById(
+    "manageExerciseStarterCode",
+  ).value;
+
+  const expectedOutput = document.getElementById(
+    "manageExerciseExpectedOutput",
+  ).value;
+
+  const feedback = document.getElementById("manageExerciseFeedback");
+
+  // Validate required fields.
+  if (
+    !title ||
+    !language ||
+    !difficulty ||
+    !description ||
+    instructions.length === 0 ||
+    !expectedOutput.trim()
+  ) {
+    showExerciseFormFeedback(
+      "Please complete all required fields.",
+      "text-danger",
+    );
+
+    return;
+  }
+
+  if (!Number.isInteger(points) || points < 0) {
+    showExerciseFormFeedback(
+      "Points must be a non-negative whole number.",
+      "text-danger",
+    );
+
+    return;
+  }
+
+  const exercises = CodifyStorage.getExercises() || [];
+
+  const existingExercise = exerciseId
+    ? exercises.find((exercise) => String(exercise.id) === String(exerciseId))
+    : null;
+
+  if (exerciseId && !existingExercise) {
+    showExerciseFormFeedback(
+      "The exercise you are editing could not be found.",
+      "text-danger",
+    );
+    return;
+  }
+
+  // Create exercise object.
+  const exerciseData = {
+    ...(existingExercise || {}),
+    id: existingExercise ? existingExercise.id : `custom-${Date.now()}`,
+    title,
+    points,
+    language,
+    difficulty,
+    description,
+    instructions,
+    starterCode,
+    expectedOutput,
+  };
+
+  let updatedExercises;
+
+  if (existingExercise) {
+    updatedExercises = exercises.map((exercise) =>
+      String(exercise.id) === String(exerciseId) ? exerciseData : exercise,
+    );
+  } else {
+    updatedExercises = [...exercises, exerciseData];
+  }
+
+  // Save to local storage.
+  const saved = CodifyStorage.saveExercises(updatedExercises);
+
+  if (saved === false) {
+    showExerciseFormFeedback(
+      "Unable to save the exercise. Please try again.",
+      "text-danger",
+    );
+    return;
+  }
+
+  showExerciseFormFeedback(
+    existingExercise
+      ? "Exercise successfully updated!"
+      : "Exercise successfully added!",
+    "text-success",
+  );
+
+  // Refresh application data.
+  refreshExerciseManagementData();
+
+  // Close modal after saving.
+  setTimeout(() => {
+    const modalElement = document.getElementById("manageExerciseModal");
+
+    bootstrap.Modal.getOrCreateInstance(modalElement).hide();
+
+    resetExerciseForm();
+  }, 700);
+}
+
+/* ----------------------------------------------------------
+   8. DELETE EXERCISE
+---------------------------------------------------------- */
+
+function deleteManagedExercise(exerciseId) {
+  if (currentCodifyUser?.role !== "admin") {
+    alert("You are not authorized to delete exercises.");
+    return;
+  }
+
+  const exercises = CodifyStorage.getExercises() || [];
+
+  const exercise = exercises.find(
+    (item) => String(item.id) === String(exerciseId),
+  );
+
+  if (!exercise) {
+    alert("Exercise not found.");
+    return;
+  }
+
+  const confirmed = confirm(
+    `Are you sure you want to delete "${exercise.title}"?\n\n` +
+      "This exercise will no longer appear in the exercise library.",
+  );
+
+  if (!confirmed) return;
+
+  const updatedExercises = exercises.filter(
+    (item) => String(item.id) !== String(exerciseId),
+  );
+
+  const saved = CodifyStorage.saveExercises(updatedExercises);
+
+  if (saved === false) {
+    alert("Unable to delete the exercise. Please try again.");
+    return;
+  }
+
+  refreshExerciseManagementData();
+
+  alert("Exercise successfully deleted.");
+}
+
+/* ----------------------------------------------------------
+   9. REFRESH RELATED APPLICATION DATA
+---------------------------------------------------------- */
+
+function refreshExerciseManagementData() {
+  renderManagedExercises();
+
+  if (typeof renderExercises === "function") {
+    renderExercises();
+  }
+
+  if (typeof initializeAdminStatistics === "function") {
+    initializeAdminStatistics();
+  }
+
+  if (typeof initializeProgressOverview === "function") {
+    initializeProgressOverview();
+  }
+
+  if (typeof initializeDashboardStatistics === "function") {
+    initializeDashboardStatistics();
+  }
+
+  if (typeof initializeRecentActivity === "function") {
+    initializeRecentActivity();
+  }
+
+  if (typeof initializeAchievements === "function") {
+    initializeAchievements();
+  }
+}
+
+/* ----------------------------------------------------------
+   10. FORM FEEDBACK
+---------------------------------------------------------- */
+
+function showExerciseFormFeedback(message, className) {
+  const feedback = document.getElementById("manageExerciseFeedback");
+
+  if (!feedback) return;
+
+  feedback.textContent = message;
+  feedback.className = className;
+}
 
 // ==========================================================
 // END OF CODIFY APPLICATION CONTROLLER

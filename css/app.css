@@ -1546,6 +1546,277 @@ img {
   }
 }
 
+/* ==========================================================
+   CODIFY - GLOBAL DARK AND LIGHT THEME TEXT FIX
+========================================================== */
+
+/* DARK MODE */
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --theme-bg: #0f172a;
+  --theme-surface: #182235;
+  --theme-surface-secondary: #202d42;
+  --theme-text: #f1f5f9;
+  --theme-heading: #ffffff;
+  --theme-muted: #a7b3c5;
+  --theme-border: #334155;
+  --theme-input-bg: #111c2e;
+  --theme-input-text: #f1f5f9;
+  --theme-placeholder: #8492a6;
+}
+
+/* LIGHT MODE */
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --theme-bg: #f8fafc;
+  --theme-surface: #ffffff;
+  --theme-surface-secondary: #f1f5f9;
+  --theme-text: #334155;
+  --theme-heading: #0f172a;
+  --theme-muted: #64748b;
+  --theme-border: #e2e8f0;
+  --theme-input-bg: #ffffff;
+  --theme-input-text: #1e293b;
+  --theme-placeholder: #94a3b8;
+}
+
+/* ==========================================================
+   GENERAL TEXT
+========================================================== */
+
+html[data-theme="dark"] body {
+  color: var(--theme-text);
+}
+
+html[data-theme="light"] body {
+  color: var(--theme-text);
+}
+
+html[data-theme] h1,
+html[data-theme] h2,
+html[data-theme] h3,
+html[data-theme] h4,
+html[data-theme] h5,
+html[data-theme] h6,
+html[data-theme] .modal-title {
+  color: var(--theme-heading);
+}
+
+html[data-theme] p,
+html[data-theme] span,
+html[data-theme] label,
+html[data-theme] li {
+  color: inherit;
+}
+
+html[data-theme] .text-muted,
+html[data-theme] .text-secondary {
+  color: var(--theme-muted) !important;
+}
+
+/* ==========================================================
+   DASHBOARD CARDS AND PANELS
+========================================================== */
+
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .modal-content,
+html[data-theme="dark"] .dropdown-menu,
+html[data-theme="dark"] .popover,
+html[data-theme="dark"] .list-group-item {
+  background-color: var(--theme-surface);
+  color: var(--theme-text);
+  border-color: var(--theme-border);
+}
+
+html[data-theme="light"] .card,
+html[data-theme="light"] .modal-content,
+html[data-theme="light"] .dropdown-menu,
+html[data-theme="light"] .popover,
+html[data-theme="light"] .list-group-item {
+  background-color: var(--theme-surface);
+  color: var(--theme-text);
+  border-color: var(--theme-border);
+}
+
+html[data-theme] .card-title,
+html[data-theme] .card-header,
+html[data-theme] .modal-header,
+html[data-theme] .modal-footer {
+  color: var(--theme-heading);
+  border-color: var(--theme-border);
+}
+
+/* ==========================================================
+   MODALS
+========================================================== */
+
+html[data-theme="dark"] .modal-content {
+  background-color: #182235;
+  color: #f1f5f9;
+}
+
+html[data-theme="light"] .modal-content {
+  background-color: #ffffff;
+  color: #334155;
+}
+
+html[data-theme] .modal-body {
+  color: var(--theme-text);
+}
+
+html[data-theme] .modal-body p,
+html[data-theme] .modal-body li,
+html[data-theme] .modal-body label {
+  color: var(--theme-text);
+}
+
+html[data-theme="dark"] .modal-header .btn-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+html[data-theme="light"] .modal-header .btn-close {
+  filter: none;
+}
+
+/* ==========================================================
+   INPUTS AND TEXT AREAS
+========================================================== */
+
+html[data-theme] .form-control,
+html[data-theme] .form-select {
+  background-color: var(--theme-input-bg);
+  color: var(--theme-input-text);
+  border-color: var(--theme-border);
+}
+
+html[data-theme] .form-control:focus,
+html[data-theme] .form-select:focus {
+  background-color: var(--theme-input-bg);
+  color: var(--theme-input-text);
+  border-color: #3478e5;
+  box-shadow: 0 0 0 0.2rem rgba(52, 120, 229, 0.2);
+}
+
+html[data-theme] .form-control::placeholder,
+html[data-theme] textarea::placeholder {
+  color: var(--theme-placeholder);
+  opacity: 1;
+}
+
+html[data-theme="dark"] .form-select option {
+  background-color: #182235;
+  color: #f1f5f9;
+}
+
+html[data-theme="light"] .form-select option {
+  background-color: #ffffff;
+  color: #334155;
+}
+
+/* ==========================================================
+   TABLES AND LISTS
+========================================================== */
+
+html[data-theme] .table {
+  color: var(--theme-text);
+  border-color: var(--theme-border);
+}
+
+html[data-theme="dark"] .table {
+  --bs-table-bg: #182235;
+  --bs-table-color: #f1f5f9;
+  --bs-table-border-color: #334155;
+}
+
+html[data-theme="light"] .table {
+  --bs-table-bg: #ffffff;
+  --bs-table-color: #334155;
+  --bs-table-border-color: #e2e8f0;
+}
+
+/* ==========================================================
+   EXERCISE WORKSPACE
+========================================================== */
+
+html[data-theme="dark"] .exercise-instructions,
+html[data-theme="dark"] .exercise-instructions p,
+html[data-theme="dark"] .exercise-instructions li {
+  color: #dbe4f0;
+}
+
+html[data-theme="light"] .exercise-instructions,
+html[data-theme="light"] .exercise-instructions p,
+html[data-theme="light"] .exercise-instructions li {
+  color: #334155;
+}
+
+html[data-theme="dark"] .exercise-output {
+  background-color: #111827;
+  color: #e2e8f0;
+}
+
+html[data-theme="light"] .exercise-output {
+  background-color: #f1f5f9;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+/* ==========================================================
+   NAVIGATION AND BUTTONS
+========================================================== */
+
+html[data-theme] .nav-link {
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+html[data-theme="dark"] .btn-outline-secondary {
+  color: #cbd5e1;
+  border-color: #64748b;
+}
+
+html[data-theme="light"] .btn-outline-secondary {
+  color: #475569;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="dark"] .btn-outline-secondary:hover {
+  color: #ffffff;
+  background-color: #334155;
+}
+
+html[data-theme="light"] .btn-outline-secondary:hover {
+  color: #0f172a;
+  background-color: #e2e8f0;
+}
+
+/* ==========================================================
+   ICONS AND LINKS
+========================================================== */
+
+html[data-theme="dark"] a:not(.btn) {
+  color: #75aaff;
+}
+
+html[data-theme="light"] a:not(.btn) {
+  color: #2563eb;
+}
+
+/* ==========================================================
+   SCROLLBAR
+========================================================== */
+
+html[data-theme="dark"] * {
+  scrollbar-color: #475569 #182235;
+}
+
+html[data-theme="light"] * {
+  scrollbar-color: #cbd5e1 #f8fafc;
+}
+
 /* ==================================================
    END OF CODIFY APP STYLESHEET
 ================================================== */

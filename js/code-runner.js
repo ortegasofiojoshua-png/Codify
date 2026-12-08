@@ -356,48 +356,77 @@ const CodifyCodeRunner = (() => {
   // 12. SAVE SUBMISSION
   // =========================================
 
+  // =========================================
+  // SAVE SUBMISSION AND UPDATE STUDENT PROGRESS
+  // =========================================
+
+  // =========================================
+  // SAVE SUBMISSION AND UPDATE STUDENT PROGRESS
+  // =========================================
+
   function saveSubmission(exercise, result, isCorrect) {
     if (
       typeof CodifyStorage === "undefined" ||
-      typeof CodifyStorage.addSubmission !== "function"
+      typeof CodifyStorage.recordSubmission !== "function"
     ) {
-      console.warn("CodifyStorage.addSubmission() is unavailable.");
-
-      return;
+      console.error("CodifyStorage.recordSubmission() is unavailable.");
+      return null;
     }
 
-    let userId = null;
-
-    try {
-      if (typeof currentCodifyUser !== "undefined" && currentCodifyUser) {
-        userId = currentCodifyUser.userId;
-      }
-    } catch (error) {
-      console.warn("Unable to identify current user.");
+    if (
+      typeof currentCodifyUser === "undefined" ||
+      !currentCodifyUser ||
+      !currentCodifyUser.userId
+    ) {
+      console.error("Unable to identify the current student.");
+      return null;
     }
 
     const submission = {
       submissionId:
         "SUB-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
 
-      userId: userId,
-      exerciseId: exercise.id,
-      exerciseTitle: exercise.title,
-
       language: exercise.language,
 
-      status: isCorrect ? "completed" : "incorrect",
-
-      pointsEarned: isCorrect ? Number(exercise.points) || 0 : 0,
-
       submittedAt: new Date().toISOString(),
+
+      executionStatus: result.status?.description || "Unknown",
+
+      executionTime: result.time || null,
+
+      memoryUsed: result.memory || null,
     };
 
-    try {
-      CodifyStorage.addSubmission(submission);
-    } catch (error) {
-      console.error("Unable to save submission:", error);
+    const record = CodifyStorage.recordSubmission(
+      currentCodifyUser.userId,
+      exercise,
+      submission,
+      isCorrect,
+    );
+
+    if (!record || !record.success) {
+      console.error("Unable to update student progress.");
+      return null;
     }
+
+    // Refresh dashboard statistics
+    if (typeof initializeDashboardStatistics === "function") {
+      initializeDashboardStatistics();
+    }
+
+    if (typeof initializeProgressOverview === "function") {
+      initializeProgressOverview();
+    }
+
+    if (typeof initializeRecentActivity === "function") {
+      initializeRecentActivity();
+    }
+
+    if (typeof initializeAchievements === "function") {
+      initializeAchievements();
+    }
+
+    return record;
   }
 
   // =========================================

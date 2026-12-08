@@ -8,7 +8,9 @@
  2. Exercise library management
  3. Student progress management
  4. Submission history management
- 5. Theme preference storage
+ 5. Automatic points calculation
+ 6. Duplicate completion prevention
+ 7. Theme preference storage
 ==========================================================
 */
 
@@ -51,7 +53,13 @@ const CodifyStorage = (() => {
   }
 
   function remove(key) {
-    localStorage.removeItem(key);
+    try {
+      localStorage.removeItem(key);
+      return true;
+    } catch (error) {
+      console.error("Storage removal error:", error);
+      return false;
+    }
   }
 
   // ======================================================
@@ -75,6 +83,7 @@ const CodifyStorage = (() => {
     return (
       getUsers().find((user) => {
         const username = String(user.username || "").toLowerCase();
+
         const email = String(user.email || "").toLowerCase();
 
         return (
@@ -102,7 +111,7 @@ const CodifyStorage = (() => {
   }
 
   function clearSession() {
-    remove(KEYS.SESSION);
+    return remove(KEYS.SESSION);
   }
 
   // ======================================================
@@ -125,42 +134,91 @@ const CodifyStorage = (() => {
   }
 
   // ======================================================
-  // 6. STUDENT PROGRESS
+  // 6. STUDENT PROGRESS MANAGEMENT
   // ======================================================
 
   function getProgress() {
     const progress = get(KEYS.PROGRESS);
-    return progress && typeof progress === "object" ? progress : {};
+
+    return progress && typeof progress === "object" && !Array.isArray(progress)
+      ? progress
+      : {};
   }
 
   function saveProgress(progress) {
     return set(KEYS.PROGRESS, progress);
   }
 
+  // Return a consistent progress structure
   function getUserProgress(userId) {
-    const progress = getProgress();
-    return (
-      progress[userId] || {
+    if (!userId) {
+      return {
         completedExercises: [],
         points: 0,
         lastActivityDate: null,
-      }
-    );
+        totalSubmissions: 0,
+      };
+    }
+
+    const progress = getProgress();
+    const userProgress = progress[userId] || {};
+
+    return {
+      ...userProgress,
+
+      completedExercises: Array.isArray(userProgress.completedExercises)
+        ? userProgress.completedExercises
+        : [],
+
+      points: Number(userProgress.points) || 0,
+
+      lastActivityDate: userProgress.lastActivityDate || null,
+
+      totalSubmissions: Number(userProgress.totalSubmissions) || 0,
+    };
   }
 
   function updateUserProgress(userId, userProgress) {
+    if (!userId || !userProgress) {
+      return false;
+    }
+
     const progress = getProgress();
-    progress[userId] = userProgress;
+
+    progress[userId] = {
+      ...getUserProgress(userId),
+      ...userProgress,
+    };
 
     return saveProgress(progress);
   }
 
+  // Check whether a student completed an exercise
+  function isExerciseCompleted(userId, exerciseId) {
+    const userProgress = getUserProgress(userId);
+
+    return userProgress.completedExercises.some(
+      (id) => String(id) === String(exerciseId),
+    );
+  }
+
+  // Get the student's total points
+  function getUserPoints(userId) {
+    return getUserProgress(userId).points;
+  }
+
+  // Get the student's completed exercise count
+  function getCompletedCount(userId) {
+    return getUserProgress(userId).completedExercises.length;
+  }
+
   // ======================================================
-  // 7. SUBMISSION MANAGEMENT
+  // 7. SUBMISSION HISTORY MANAGEMENT
   // ======================================================
 
   function getSubmissions() {
     const submissions = get(KEYS.SUBMISSIONS);
+
     return Array.isArray(submissions) ? submissions : [];
   }
 
@@ -169,6 +227,10 @@ const CodifyStorage = (() => {
   }
 
   function addSubmission(submission) {
+    if (!submission) {
+      return false;
+    }
+
     const submissions = getSubmissions();
 
     submissions.push(submission);
@@ -176,36 +238,164 @@ const CodifyStorage = (() => {
     return saveSubmissions(submissions);
   }
 
+  // Get submissions belonging to a specific student
+  function getUserSubmissions(userId) {
+    if (!userId) return [];
+
+    return getSubmissions().filter(
+      (submission) => String(submission.userId) === String(userId),
+    );
+  }
+
   // ======================================================
-  // 8. EXPORT FUNCTIONS
+  // 8. RECORD SUBMISSION AND AWARD POINTS
+  // ======================================================
+
+  function recordSubmission(userId, exercise, submission, isCorrect) {
+    if (!userId || !exercise || !submission) {
+      return {
+        success: false,
+        message: "Missing submission information.",
+      };
+    }
+
+    const progress = getUserProgress(userId);
+
+    const completedExercises = [...progress.completedExercises];
+
+    const alreadyCompleted = completedExercises.some(
+      (id) => String(id) === String(exercise.id),
+    );
+
+    let pointsEarned = 0;
+    let completedNow = false;
+
+    // Award points only for the first correct completion
+    if (isCorrect && !alreadyCompleted) {
+      completedExercises.push(exercise.id);
+
+      pointsEarned = Math.max(0, Number(exercise.points) || 0);
+
+      completedNow = true;
+    }
+
+    // Prepare submission record
+    const submissionRecord = {
+      ...submission,
+
+      userId: userId,
+
+      exerciseId: exercise.id,
+
+      exerciseTitle: exercise.title,
+
+      language: exercise.language,
+
+      status: isCorrect ? "completed" : "incorrect",
+
+      isCorrect: Boolean(isCorrect),
+
+      pointsEarned: pointsEarned,
+
+      submittedAt: submission.submittedAt || new Date().toISOString(),
+    };
+
+    // Update student's progress
+    const updatedProgress = {
+      ...progress,
+
+      completedExercises: completedExercises,
+
+      points: progress.points + pointsEarned,
+
+      lastActivityDate: new Date().toISOString(),
+
+      totalSubmissions: progress.totalSubmissions + 1,
+    };
+
+    // Save submission history and progress
+    const submissions = getSubmissions();
+
+    submissions.push(submissionRecord);
+
+    const progressData = getProgress();
+
+    progressData[userId] = updatedProgress;
+
+    const submissionsSaved = saveSubmissions(submissions);
+    const progressSaved = saveProgress(progressData);
+
+    if (!submissionsSaved || !progressSaved) {
+      console.error("Unable to save complete submission data.");
+
+      return {
+        success: false,
+        message: "Unable to save submission or progress.",
+      };
+    }
+
+    return {
+      success: true,
+
+      isCorrect: Boolean(isCorrect),
+
+      completedNow: completedNow,
+
+      alreadyCompleted: alreadyCompleted,
+
+      pointsEarned: pointsEarned,
+
+      totalPoints: updatedProgress.points,
+
+      completedCount: updatedProgress.completedExercises.length,
+
+      progress: updatedProgress,
+    };
+  }
+
+  // ======================================================
+  // 9. EXPORT FUNCTIONS
   // ======================================================
 
   return {
     KEYS,
 
+    // General
     get,
     set,
     remove,
 
+    // Users
     getUsers,
     saveUsers,
     findUser,
 
+    // Sessions
     saveSession,
     getSession,
     clearSession,
 
+    // Exercises
     getExercises,
     saveExercises,
     getExerciseById,
 
+    // Progress
     getProgress,
     saveProgress,
     getUserProgress,
     updateUserProgress,
+    isExerciseCompleted,
+    getUserPoints,
+    getCompletedCount,
 
+    // Submissions
     getSubmissions,
     saveSubmissions,
     addSubmission,
+    getUserSubmissions,
+
+    // Scoring
+    recordSubmission,
   };
 })();

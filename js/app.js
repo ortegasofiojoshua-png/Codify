@@ -263,9 +263,16 @@ function applyAppTheme(theme) {
 
   localStorage.setItem("codify-theme", theme);
 
-  // Update Monaco Editor theme if it is already initialized.
+  // Update Monaco Editor theme
   if (window.monaco && codifyMonacoEditor) {
     monaco.editor.setTheme(theme === "dark" ? "vs-dark" : "vs");
+  }
+
+  // Update theme toggle icon
+  const themeButton = document.getElementById("themeToggle");
+
+  if (themeButton) {
+    updateAppThemeIcon(themeButton);
   }
 }
 

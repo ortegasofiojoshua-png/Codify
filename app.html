@@ -675,21 +675,108 @@
             </div>
           </section>
 
-          <!-- PROGRESS AND ACTIVITY -->
-          <section class="dashboard-bottom" id="progress">
-            <div class="dashboard-panel progress-panel">
+          <!-- =====================================================
+            CODIFY - ENHANCED STUDENT PROGRESS TRACKER
+           ===================================================== -->
+
+          <section class="progress-page-section" id="progress">
+            <!-- PAGE HEADER -->
+            <div class="section-heading progress-page-heading">
+              <div>
+                <span class="welcome-label">
+                  <i class="bi bi-graph-up-arrow"></i>
+                  LEARNING ANALYTICS
+                </span>
+                <h2>My Learning Progress</h2>
+                <p>
+                  Monitor your achievements, coding activity, and learning
+                  development.
+                </p>
+              </div>
+            </div>
+
+            <!-- 1. PROGRESS SUMMARY -->
+            <div class="progress-summary-grid">
+              <article class="progress-summary-card">
+                <div class="progress-summary-icon stat-blue">
+                  <i class="bi bi-journal-check"></i>
+                </div>
+                <span>Exercises Completed</span>
+                <h3 id="progressExercisesCompleted">0</h3>
+                <small>Unique completed exercises</small>
+              </article>
+
+              <article class="progress-summary-card">
+                <div class="progress-summary-icon stat-purple">
+                  <i class="bi bi-code-square"></i>
+                </div>
+                <span>Challenges Completed</span>
+                <h3 id="progressChallengesCompleted">0</h3>
+                <small>Unique completed challenges</small>
+              </article>
+
+              <article class="progress-summary-card">
+                <div class="progress-summary-icon stat-green">
+                  <i class="bi bi-send-check"></i>
+                </div>
+                <span>Total Submissions</span>
+                <h3 id="progressTotalSubmissions">0</h3>
+                <small>Recorded exercise attempts</small>
+              </article>
+
+              <article class="progress-summary-card">
+                <div class="progress-summary-icon stat-orange">
+                  <i class="bi bi-check-circle"></i>
+                </div>
+                <span>Successful Submissions</span>
+                <h3 id="progressSuccessfulSubmissions">0</h3>
+                <small>Correct evaluated submissions</small>
+              </article>
+
+              <article class="progress-summary-card">
+                <div class="progress-summary-icon stat-red">
+                  <i class="bi bi-x-circle"></i>
+                </div>
+                <span>Unsuccessful Submissions</span>
+                <h3 id="progressFailedSubmissions">0</h3>
+                <small>Incorrect evaluated submissions</small>
+              </article>
+
+              <article class="progress-summary-card">
+                <div class="progress-summary-icon stat-purple">
+                  <i class="bi bi-lightning-charge"></i>
+                </div>
+                <span>Total Points</span>
+                <h3 id="progressTotalPoints">0</h3>
+                <small>Earned learning points</small>
+              </article>
+
+              <article class="progress-summary-card">
+                <div class="progress-summary-icon stat-orange">
+                  <i class="bi bi-fire"></i>
+                </div>
+                <span>Learning Streak</span>
+                <h3 id="progressLearningStreak">0</h3>
+                <small>Consecutive active days</small>
+              </article>
+
+              <article class="progress-summary-card">
+                <div class="progress-summary-icon stat-green">
+                  <i class="bi bi-bullseye"></i>
+                </div>
+                <span>Overall Completion</span>
+                <h3 id="progressOverallPercentage">0%</h3>
+                <small>Completed exercises / available exercises</small>
+              </article>
+            </div>
+
+            <!-- 2. OVERALL COMPLETION -->
+            <div class="dashboard-panel progress-detail-panel">
               <div class="panel-heading">
                 <div>
-                  <h2>My Progress</h2>
-                  <p>Your learning performance.</p>
+                  <h2>Overall Learning Completion</h2>
+                  <p>Your progress across the exercise library.</p>
                 </div>
-                <button
-                  class="panel-menu-button"
-                  type="button"
-                  aria-label="Progress options"
-                >
-                  <i class="bi bi-three-dots"></i>
-                </button>
               </div>
 
               <div class="overall-progress">
@@ -697,6 +784,7 @@
                   <span>Overall Completion</span>
                   <strong data-progress="overall">0%</strong>
                 </div>
+
                 <div class="progress-track">
                   <div
                     class="progress-fill"
@@ -706,6 +794,42 @@
                 </div>
               </div>
 
+              <div class="progress-completion-details">
+                <span>
+                  Completed:
+                  <strong id="progressCompletedCount">0</strong>
+                </span>
+
+                <span>
+                  Available:
+                  <strong id="progressAvailableCount">0</strong>
+                </span>
+              </div>
+            </div>
+
+            <!-- 3. PROGRAMMING LANGUAGE STATISTICS -->
+            <div class="dashboard-panel progress-detail-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Programming Language Progress</h2>
+                  <p>See your activity and completion in each language.</p>
+                </div>
+              </div>
+
+              <div
+                class="progress-language-statistics"
+                id="progressLanguageStatistics"
+              >
+                <!-- Generated dynamically by app.js -->
+                <div class="empty-state">
+                  <i class="bi bi-code-slash"></i>
+                  <h3>Loading language statistics</h3>
+                  <p>Your programming language progress will appear here.</p>
+                </div>
+              </div>
+
+              <!-- EXISTING LANGUAGE PROGRESS ELEMENTS
+         Preserved for compatibility with app.js -->
               <div class="language-progress-list">
                 <div class="language-progress-item">
                   <div class="progress-language">
@@ -769,31 +893,165 @@
               </div>
             </div>
 
-            <div class="dashboard-panel activity-panel" id="recent-activity">
+            <!-- 4. CATEGORY PROGRESS -->
+            <div class="dashboard-panel progress-detail-panel">
               <div class="panel-heading">
                 <div>
-                  <h2>Recent Activity</h2>
-                  <p>Your latest coding activities.</p>
+                  <h2>Programming Category Progress</h2>
+                  <p>Track your completion across programming topics.</p>
                 </div>
-                <button
-                  class="panel-menu-button"
-                  type="button"
-                  aria-label="Activity options"
-                >
-                  <i class="bi bi-three-dots"></i>
-                </button>
               </div>
 
-              <div class="activity-list" id="activityList">
-                <div class="empty-state activity-empty">
-                  <div class="empty-state-icon">
-                    <i class="bi bi-clock-history"></i>
-                  </div>
-                  <h3>No recent activity</h3>
-                  <p>
-                    Your completed exercises and submissions will appear here.
-                  </p>
+              <div
+                class="progress-category-grid"
+                id="progressCategoryStatistics"
+              >
+                <!-- Generated dynamically by app.js -->
+                <div class="empty-state">
+                  <i class="bi bi-grid"></i>
+                  <h3>Loading category statistics</h3>
+                  <p>Your topic completion will appear here.</p>
                 </div>
+              </div>
+            </div>
+
+            <!-- 5. ACTIVITY CHARTS -->
+            <div class="dashboard-panel progress-detail-panel">
+              <div class="panel-heading progress-chart-heading">
+                <div>
+                  <h2>Learning Activity</h2>
+                  <p>Review your recorded learning activity over time.</p>
+                </div>
+
+                <div class="progress-chart-filters">
+                  <button
+                    type="button"
+                    class="filter-button active"
+                    data-progress-range="weekly"
+                    aria-pressed="true"
+                  >
+                    Weekly
+                  </button>
+
+                  <button
+                    type="button"
+                    class="filter-button"
+                    data-progress-range="monthly"
+                    aria-pressed="false"
+                  >
+                    Monthly
+                  </button>
+                </div>
+              </div>
+
+              <div class="progress-chart-grid">
+                <div class="progress-chart-card">
+                  <h3>Learning Activity</h3>
+                  <p>Exercise and challenge completions.</p>
+
+                  <div class="progress-chart-container">
+                    <canvas
+                      id="progressActivityChart"
+                      aria-label="Learning activity chart"
+                      role="img"
+                    ></canvas>
+                  </div>
+                </div>
+
+                <div class="progress-chart-card">
+                  <h3>Submission Performance</h3>
+                  <p>Successful and unsuccessful submissions.</p>
+
+                  <div class="progress-chart-container">
+                    <canvas
+                      id="progressSubmissionChart"
+                      aria-label="Submission performance chart"
+                      role="img"
+                    ></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. LEARNING INSIGHTS -->
+            <div class="dashboard-panel progress-detail-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Learning Insights</h2>
+                  <p>Discover patterns in your programming activities.</p>
+                </div>
+              </div>
+
+              <div class="progress-insights-grid">
+                <article class="progress-insight-card">
+                  <div class="progress-insight-icon">
+                    <i class="bi bi-code-slash"></i>
+                  </div>
+                  <span>Most Practiced Language</span>
+                  <h3 id="insightMostPracticedLanguage">Not available yet</h3>
+                  <p id="insightLanguageDescription">
+                    Your language activity will appear here.
+                  </p>
+                </article>
+
+                <article class="progress-insight-card">
+                  <div class="progress-insight-icon">
+                    <i class="bi bi-trophy"></i>
+                  </div>
+                  <span>Most Completed Category</span>
+                  <h3 id="insightMostCompletedCategory">Not available yet</h3>
+                  <p id="insightCategoryDescription">
+                    Your category achievements will appear here.
+                  </p>
+                </article>
+
+                <article class="progress-insight-card">
+                  <div class="progress-insight-icon">
+                    <i class="bi bi-book"></i>
+                  </div>
+                  <span>Suggested Practice</span>
+                  <h3 id="insightSuggestedTopic">Not available yet</h3>
+                  <p id="insightPracticeDescription">
+                    Suggested topics will be based on your completion records.
+                  </p>
+                </article>
+
+                <article class="progress-insight-card">
+                  <div class="progress-insight-icon">
+                    <i class="bi bi-graph-up"></i>
+                  </div>
+                  <span>Learning Trend</span>
+                  <h3 id="insightLearningTrend">Not available yet</h3>
+                  <p id="insightTrendDescription">
+                    Your activity trend will appear here.
+                  </p>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          <!-- =====================================================
+     RECENT ACTIVITY
+     Kept separate so existing navigation still works.
+===================================================== -->
+
+          <section class="dashboard-panel activity-panel" id="recent-activity">
+            <div class="panel-heading">
+              <div>
+                <h2>Recent Activity</h2>
+                <p>Your latest coding activities.</p>
+              </div>
+            </div>
+
+            <div class="activity-list" id="activityList">
+              <div class="empty-state activity-empty">
+                <div class="empty-state-icon">
+                  <i class="bi bi-clock-history"></i>
+                </div>
+                <h3>No recent activity</h3>
+                <p>
+                  Your completed exercises and submissions will appear here.
+                </p>
               </div>
             </div>
           </section>
@@ -1336,11 +1594,15 @@
     <!-- JAVASCRIPT FILES -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- Monaco Editor -->
-    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.58.0/min/vs/loader.js"></script>
-
     <!-- Codify Scripts -->
     <script src="js/storage.js"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+    <!-- Monaco Editor: Load only ONCE -->
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.58.0/min/vs/loader.js"></script>
+
     <script src="js/app.js"></script>
     <script src="js/code-runner.js"></script>
   </body>

@@ -393,6 +393,18 @@ function initializeNavigation() {
       });
 
       link.classList.add("active");
+
+      // Refresh progress whenever My Progress is opened.
+      if (link.getAttribute("href") === "#progress") {
+        initializeEnhancedProgressTracker();
+
+        // Wait until the Progress section is visible.
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            initializeProgressCharts("weekly");
+          });
+        });
+      }
     });
   });
 }
@@ -1316,20 +1328,19 @@ function openExerciseDetails(exercise) {
 
   // SUBMIT ANSWER
 
-  submitButton.addEventListener("click", function () {
+  submitButton.addEventListener("click", () => {
     if (!codifyMonacoEditor || editorDisposed) return;
 
     window.dispatchEvent(
-      new CustomEvent("codify:submit-challenge", {
+      new CustomEvent("codify:submit", {
         detail: {
-          challenge,
+          exercise,
           sourceCode: codifyMonacoEditor.getValue(),
           stdin: inputField.value,
         },
       }),
     );
   });
-
   // RESET CODE
 
   resetButton.addEventListener("click", function () {
@@ -1485,42 +1496,268 @@ function getLocalDateString(date) {
 // 23. PROGRESS OVERVIEW
 // ==========================================================
 
-function initializeProgressOverview() {
-  if (!currentCodifyUser) return;
+// ==========================================================
+// FEATURE 2: ENHANCED PROGRESS TRACKER
+// ==========================================================
 
-  const exercises = CodifyStorage.getExercises() || [];
+function initializeEnhancedProgressTracker() {
+  const session = CodifyStorage.getSession();
 
-  const progress = CodifyStorage.getUserProgress(currentCodifyUser.userId);
+  if (!session || !session.userId) {
+    console.warn("No active student session found.");
+    return;
+  }
+
+  const userId = session.userId;
+
+  const exercises = CodifyStorage.getExercises();
+  const progress = CodifyStorage.getUserProgress(userId);
+  const submissions = CodifyStorage.getUserSubmissions(userId);
+  const challengeCompletions =
+    CodifyStorage.getUserChallengeCompletions(userId);
 
   const completedExercises = Array.isArray(progress.completedExercises)
-    ? progress.completedExercises
+    ? [...new Set(progress.completedExercises.map(String))]
     : [];
+
+  const successfulSubmissions = submissions.filter(isSubmissionCorrect);
+
+  const failedSubmissions = submissions.filter(
+    (submission) => !isSubmissionCorrect(submission),
+  );
+
+  const completedCount = exercises.filter((exercise) =>
+    completedExercises.includes(String(exercise.id)),
+  ).length;
 
   const totalExercises = exercises.length;
 
   const overallPercentage =
     totalExercises > 0
-      ? Math.round((completedExercises.length / totalExercises) * 100)
+      ? Math.round((completedCount / totalExercises) * 100)
       : 0;
 
+  const summary = {
+    exercises: completedCount,
+    challenges: new Set(challengeCompletions.map((item) => item.challengeId))
+      .size,
+    submissions: submissions.length,
+    successful: successfulSubmissions.length,
+    failed: failedSubmissions.length,
+    points: Number(progress.points) || 0,
+    streak: calculateLearningStreak(submissions),
+    percentage: overallPercentage,
+  };
+
+  const summaryElements = {
+    progressExercisesCompleted: summary.exercises,
+    progressChallengesCompleted: summary.challenges,
+    progressTotalSubmissions: summary.submissions,
+    progressSuccessfulSubmissions: summary.successful,
+    progressFailedSubmissions: summary.failed,
+    progressTotalPoints: summary.points,
+    progressLearningStreak: summary.streak,
+    progressOverallPercentage: summary.percentage + "%",
+    progressCompletedCount: completedCount,
+    progressAvailableCount: totalExercises,
+  };
+
+  Object.entries(summaryElements).forEach(([id, value]) => {
+    const element = document.getElementById(id);
+
+    if (element) {
+      element.textContent = value;
+    }
+  });
+
+  // Update the overall progress bar.
   updateProgressElement("overall", overallPercentage);
 
-  ["java", "javascript", "c", "html"].forEach((language) => {
+  // Update language and category statistics.
+  renderProgressLanguageStatistics(exercises, completedExercises, submissions);
+
+  renderProgressCategoryStatistics(exercises, completedExercises);
+
+  // Update progress charts.
+  initializeProgressCharts("week");
+
+  console.log("Enhanced Progress Tracker updated:", summary);
+}
+
+// ==========================================================
+// LANGUAGE STATISTICS
+// ==========================================================
+
+function renderProgressLanguageStatistics(
+  exercises,
+  completedExercises,
+  submissions,
+) {
+  const container = document.getElementById("progressLanguageStatistics");
+
+  const languages = [
+    { id: "java", name: "Java" },
+    { id: "javascript", name: "JavaScript" },
+    { id: "c", name: "C Programming" },
+    { id: "html", name: "HTML & CSS" },
+  ];
+
+  const completedSet = new Set(completedExercises);
+
+  const statistics = languages.map((language) => {
     const languageExercises = exercises.filter(
-      (exercise) => exercise.language === language,
+      (exercise) => exercise.language === language.id,
     );
 
-    const completedForLanguage = languageExercises.filter((exercise) =>
-      completedExercises.includes(exercise.id),
+    const completed = languageExercises.filter((exercise) =>
+      completedSet.has(exercise.id),
     ).length;
+
+    const languageSubmissions = submissions.filter(
+      (submission) => submission.language === language.id,
+    );
+
+    const successful = languageSubmissions.filter(isSubmissionCorrect).length;
 
     const percentage =
       languageExercises.length > 0
-        ? Math.round((completedForLanguage / languageExercises.length) * 100)
+        ? Math.round((completed / languageExercises.length) * 100)
         : 0;
 
-    updateProgressElement(language, percentage);
+    const successRate =
+      languageSubmissions.length > 0
+        ? Math.round((successful / languageSubmissions.length) * 100)
+        : 0;
+
+    return {
+      ...language,
+      total: languageExercises.length,
+      completed,
+      submissions: languageSubmissions.length,
+      successful,
+      percentage,
+      successRate,
+    };
   });
+
+  if (container) {
+    if (statistics.every((item) => item.total === 0)) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <p>No language exercises are available yet.</p>
+        </div>
+      `;
+    } else {
+      container.innerHTML = statistics
+        .filter((item) => item.total > 0)
+        .map(
+          (item) => `
+          <div class="codify-progress-language">
+            <div class="d-flex justify-content-between">
+              <strong>${escapeHTML(item.name)}</strong>
+              <span>${item.completed}/${item.total} completed</span>
+            </div>
+
+            <div class="progress mt-2">
+              <div
+                class="progress-bar"
+                role="progressbar"
+                style="width: ${item.percentage}%"
+                aria-valuenow="${item.percentage}"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              ></div>
+            </div>
+
+            <small>
+              ${item.submissions} submissions ·
+              ${item.successful} successful ·
+              ${item.successRate}% success rate
+            </small>
+          </div>
+        `,
+        )
+        .join("");
+    }
+  }
+
+  return statistics;
+}
+
+// ==========================================================
+// CATEGORY STATISTICS
+// ==========================================================
+
+function renderProgressCategoryStatistics(exercises, completedExercises) {
+  const container = document.getElementById("progressCategoryStatistics");
+
+  const completedSet = new Set(completedExercises);
+
+  const statistics = CODIFY_CATEGORIES.map((category) => {
+    const categoryExercises = exercises.filter(
+      (exercise) => exercise.category === category.id,
+    );
+
+    const completed = categoryExercises.filter((exercise) =>
+      completedSet.has(exercise.id),
+    ).length;
+
+    const percentage =
+      categoryExercises.length > 0
+        ? Math.round((completed / categoryExercises.length) * 100)
+        : 0;
+
+    return {
+      ...category,
+      total: categoryExercises.length,
+      completed,
+      percentage,
+    };
+  });
+
+  if (container) {
+    const availableCategories = statistics.filter(
+      (category) => category.total > 0,
+    );
+
+    if (availableCategories.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <p>No categorized exercises are available yet.</p>
+        </div>
+      `;
+    } else {
+      container.innerHTML = availableCategories
+        .map(
+          (category) => `
+          <div class="codify-progress-category">
+            <div class="d-flex justify-content-between">
+              <strong>${escapeHTML(category.name)}</strong>
+              <span>
+                ${category.completed}/${category.total}
+              </span>
+            </div>
+
+            <div class="progress mt-2">
+              <div
+                class="progress-bar"
+                role="progressbar"
+                style="width: ${category.percentage}%"
+                aria-valuenow="${category.percentage}"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              ></div>
+            </div>
+
+            <small>${category.percentage}% completed</small>
+          </div>
+        `,
+        )
+        .join("");
+    }
+  }
+
+  return statistics;
 }
 
 function updateProgressElement(key, percentage) {
@@ -2452,6 +2689,7 @@ function refreshExerciseManagementData() {
 
   initializeAdminStatistics();
   initializeProgressOverview();
+  initializeEnhancedProgressTracker();
   initializeDashboardStatistics();
   initializeRecentActivity();
   initializeAchievements();
@@ -3172,6 +3410,179 @@ function openChallengeDetails(challenge) {
   });
 
   modal.show();
+}
+// ======================================================
+// PROGRESS OVERVIEW
+// ======================================================
+
+function initializeProgressOverview() {
+  if (!currentCodifyUser) return;
+
+  const exercises = CodifyStorage.getExercises() || [];
+  const progress = CodifyStorage.getUserProgress(currentCodifyUser.userId);
+
+  const completedExercises = Array.isArray(progress.completedExercises)
+    ? progress.completedExercises
+    : [];
+
+  const totalExercises = exercises.length;
+
+  const completedCount = completedExercises.filter((id) =>
+    exercises.some((exercise) => exercise.id === id),
+  ).length;
+
+  const percentage =
+    totalExercises > 0
+      ? Math.round((completedCount / totalExercises) * 100)
+      : 0;
+
+  updateProgressElement("overall", percentage);
+
+  ["java", "javascript", "c", "html"].forEach((language) => {
+    const languageExercises = exercises.filter(
+      (exercise) => exercise.language === language,
+    );
+
+    const completed = languageExercises.filter((exercise) =>
+      completedExercises.includes(exercise.id),
+    ).length;
+
+    const languagePercentage =
+      languageExercises.length > 0
+        ? Math.round((completed / languageExercises.length) * 100)
+        : 0;
+
+    updateProgressElement(language, languagePercentage);
+  });
+}
+
+// ======================================================
+// FEATURE 2: PROGRESS ACTIVITY CHARTS
+// ======================================================
+
+let codifyActivityChart = null;
+let codifySubmissionChart = null;
+
+function initializeProgressCharts(range = "week") {
+  if (!currentCodifyUser || typeof Chart === "undefined") {
+    console.warn("Progress charts unavailable: user or Chart.js missing.");
+    return;
+  }
+
+  const userId = currentCodifyUser.userId;
+  const submissions = CodifyStorage.getUserSubmissions(userId) || [];
+
+  const activityCanvas = document.getElementById("progressActivityChart");
+  const submissionCanvas = document.getElementById("progressSubmissionChart");
+
+  if (!activityCanvas || !submissionCanvas) {
+    console.warn("Progress chart canvas elements were not found.");
+    return;
+  }
+
+  // Accept both weekly/monthly and week/month.
+  const normalizedRange = ["month", "monthly"].includes(range)
+    ? "month"
+    : "week";
+
+  const days = normalizedRange === "month" ? 30 : 7;
+
+  const labels = [];
+  const activityData = [];
+  const successfulData = [];
+  const failedData = [];
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  for (let i = days - 1; i >= 0; i--) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - i);
+
+    labels.push(
+      date.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      }),
+    );
+
+    const dailySubmissions = submissions.filter((submission) => {
+      const submittedDate = new Date(submission.submittedAt);
+
+      return (
+        !isNaN(submittedDate.getTime()) &&
+        submittedDate.toDateString() === date.toDateString()
+      );
+    });
+
+    const successful = dailySubmissions.filter(isSubmissionCorrect).length;
+    const failed = dailySubmissions.length - successful;
+
+    activityData.push(dailySubmissions.length);
+    successfulData.push(successful);
+    failedData.push(failed);
+  }
+
+  if (codifyActivityChart) codifyActivityChart.destroy();
+  if (codifySubmissionChart) codifySubmissionChart.destroy();
+
+  codifyActivityChart = new Chart(activityCanvas, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Coding Activity",
+          data: activityData,
+          borderColor: "#6366f1",
+          backgroundColor: "rgba(99, 102, 241, 0.15)",
+          fill: true,
+          tension: 0.35,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: { precision: 0 },
+        },
+      },
+    },
+  });
+
+  codifySubmissionChart = new Chart(submissionCanvas, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Successful",
+          data: successfulData,
+          backgroundColor: "#22c55e",
+        },
+        {
+          label: "Failed",
+          data: failedData,
+          backgroundColor: "#ef4444",
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: { precision: 0 },
+        },
+      },
+    },
+  });
+
+  console.log("Progress charts initialized:", normalizedRange);
 }
 
 // ==========================================================

@@ -2,42 +2,23 @@
 ==========================================================
  CODIFY - LOCAL STORAGE MANAGER
  File: storage.js
-
- FEATURES:
- 1. User and session management
- 2. Exercise library management
- 3. Student progress management
- 4. Submission history management
- 5. Automatic points calculation
- 6. Duplicate completion prevention
- 7. Theme preference storage
- 8. Programming Challenges storage
- 9. Challenge completion tracking
 ==========================================================
 */
 
 const CodifyStorage = (() => {
-  // ======================================================
   // 1. STORAGE KEYS
-  // ======================================================
-
   const KEYS = {
     USERS: "codify_users",
     SESSION: "codify_session",
     EXERCISES: "codify_exercises",
+    CHALLENGES: "codify_challenges",
     PROGRESS: "codify_progress",
     SUBMISSIONS: "codify_submissions",
-    THEME: "codify-theme",
-
-    // Programming Challenges
-    CHALLENGES: "codify_challenges",
     CHALLENGE_COMPLETIONS: "codify_challenge_completions",
+    THEME: "codify-theme",
   };
 
-  // ======================================================
-  // 2. GENERAL STORAGE FUNCTIONS
-  // ======================================================
-
+  // 2. GENERAL STORAGE
   function get(key) {
     try {
       const data = localStorage.getItem(key);
@@ -68,10 +49,7 @@ const CodifyStorage = (() => {
     }
   }
 
-  // ======================================================
   // 3. USER MANAGEMENT
-  // ======================================================
-
   function getUsers() {
     const users = get(KEYS.USERS);
     return Array.isArray(users) ? users : [];
@@ -82,27 +60,20 @@ const CodifyStorage = (() => {
   }
 
   function findUser(identifier) {
-    const normalizedIdentifier = String(identifier || "")
+    const normalized = String(identifier || "")
       .trim()
       .toLowerCase();
 
     return (
-      getUsers().find((user) => {
-        const username = String(user.username || "").toLowerCase();
-
-        const email = String(user.email || "").toLowerCase();
-
-        return (
-          username === normalizedIdentifier || email === normalizedIdentifier
-        );
-      }) || null
+      getUsers().find(
+        (user) =>
+          String(user.username || "").toLowerCase() === normalized ||
+          String(user.email || "").toLowerCase() === normalized,
+      ) || null
     );
   }
 
-  // ======================================================
   // 4. SESSION MANAGEMENT
-  // ======================================================
-
   function saveSession(user) {
     return set(KEYS.SESSION, {
       userId: user.userId,
@@ -120,10 +91,7 @@ const CodifyStorage = (() => {
     return remove(KEYS.SESSION);
   }
 
-  // ======================================================
-  // 5. EXERCISE MANAGEMENT
-  // ======================================================
-
+  // 5. EXERCISES
   function getExercises() {
     const exercises = get(KEYS.EXERCISES);
     return Array.isArray(exercises) ? exercises : [];
@@ -133,16 +101,29 @@ const CodifyStorage = (() => {
     return set(KEYS.EXERCISES, exercises);
   }
 
-  function getExerciseById(exerciseId) {
+  function getExerciseById(id) {
     return (
-      getExercises().find((exercise) => exercise.id === exerciseId) || null
+      getExercises().find((item) => String(item.id) === String(id)) || null
     );
   }
 
-  // ======================================================
-  // 6. STUDENT PROGRESS MANAGEMENT
-  // ======================================================
+  // 6. PROGRAMMING CHALLENGES
+  function getChallenges() {
+    const challenges = get(KEYS.CHALLENGES);
+    return Array.isArray(challenges) ? challenges : [];
+  }
 
+  function saveChallenges(challenges) {
+    return set(KEYS.CHALLENGES, challenges);
+  }
+
+  function getChallengeById(id) {
+    return (
+      getChallenges().find((item) => String(item.id) === String(id)) || null
+    );
+  }
+
+  // 7. STUDENT PROGRESS
   function getProgress() {
     const progress = get(KEYS.PROGRESS);
 
@@ -155,7 +136,6 @@ const CodifyStorage = (() => {
     return set(KEYS.PROGRESS, progress);
   }
 
-  // Return a consistent progress structure
   function getUserProgress(userId) {
     if (!userId) {
       return {
@@ -171,23 +151,17 @@ const CodifyStorage = (() => {
 
     return {
       ...userProgress,
-
       completedExercises: Array.isArray(userProgress.completedExercises)
         ? userProgress.completedExercises
         : [],
-
       points: Number(userProgress.points) || 0,
-
       lastActivityDate: userProgress.lastActivityDate || null,
-
       totalSubmissions: Number(userProgress.totalSubmissions) || 0,
     };
   }
 
   function updateUserProgress(userId, userProgress) {
-    if (!userId || !userProgress) {
-      return false;
-    }
+    if (!userId || !userProgress) return false;
 
     const progress = getProgress();
 
@@ -199,179 +173,23 @@ const CodifyStorage = (() => {
     return saveProgress(progress);
   }
 
-  // Check whether a student completed an exercise
   function isExerciseCompleted(userId, exerciseId) {
-    const userProgress = getUserProgress(userId);
-
-    return userProgress.completedExercises.some(
+    return getUserProgress(userId).completedExercises.some(
       (id) => String(id) === String(exerciseId),
     );
   }
 
-  // Get the student's total points
   function getUserPoints(userId) {
     return getUserProgress(userId).points;
   }
 
-  // Get the student's completed exercise count
   function getCompletedCount(userId) {
     return getUserProgress(userId).completedExercises.length;
   }
 
-  // ======================================================
-  // 7. PROGRAMMING CHALLENGES MANAGEMENT
-  // ======================================================
-
-  // Retrieve all programming challenges
-  function getChallenges() {
-    const challenges = get(KEYS.CHALLENGES);
-
-    return Array.isArray(challenges) ? challenges : [];
-  }
-
-  // Save programming challenges
-  function saveChallenges(challenges) {
-    if (!Array.isArray(challenges)) {
-      return false;
-    }
-
-    return set(KEYS.CHALLENGES, challenges);
-  }
-
-  // Retrieve a challenge using its ID
-  function getChallengeById(challengeId) {
-    return (
-      getChallenges().find(
-        (challenge) => String(challenge.id) === String(challengeId),
-      ) || null
-    );
-  }
-
-  // Retrieve all challenge completion records
-  function getChallengeCompletions() {
-    const completions = get(KEYS.CHALLENGE_COMPLETIONS);
-
-    return Array.isArray(completions) ? completions : [];
-  }
-
-  // Save challenge completion records
-  function saveChallengeCompletions(completions) {
-    if (!Array.isArray(completions)) {
-      return false;
-    }
-
-    return set(KEYS.CHALLENGE_COMPLETIONS, completions);
-  }
-
-  // Retrieve completions belonging to a specific student
-  function getUserChallengeCompletions(userId) {
-    if (!userId) return [];
-
-    return getChallengeCompletions().filter(
-      (completion) => String(completion.userId) === String(userId),
-    );
-  }
-
-  // Check whether a student completed a challenge
-  // during a particular challenge period
-  function isChallengeCompleted(userId, challengeId, period) {
-    if (!userId || !challengeId || !period) {
-      return false;
-    }
-
-    return getChallengeCompletions().some(
-      (completion) =>
-        String(completion.userId) === String(userId) &&
-        String(completion.challengeId) === String(challengeId) &&
-        String(completion.challengePeriod) === String(period),
-    );
-  }
-
-  // Record challenge completion and award points only once
-  function recordChallengeCompletion(userId, challenge, period) {
-    if (!userId || !challenge || !challenge.id || !period) {
-      return {
-        success: false,
-        message: "Missing challenge completion information.",
-      };
-    }
-
-    // Prevent duplicate rewards
-    if (isChallengeCompleted(userId, challenge.id, period)) {
-      return {
-        success: true,
-        alreadyCompleted: true,
-        pointsEarned: 0,
-        totalPoints: getUserPoints(userId),
-        message: "This challenge has already been completed.",
-      };
-    }
-
-    const progress = getUserProgress(userId);
-    const pointsEarned = Math.max(0, Number(challenge.points) || 0);
-    const now = new Date().toISOString();
-
-    // Create completion record
-    const completionRecord = {
-      userId: userId,
-      challengeId: challenge.id,
-      challengeTitle: challenge.title || "Untitled Challenge",
-      challengeType: challenge.type || "available",
-      challengePeriod: period,
-      pointsEarned: pointsEarned,
-      completedAt: now,
-    };
-
-    // Update student progress
-    const updatedProgress = {
-      ...progress,
-      points: progress.points + pointsEarned,
-      lastActivityDate: now,
-    };
-
-    // Save completion record
-    const completions = getChallengeCompletions();
-    completions.push(completionRecord);
-
-    const progressData = getProgress();
-    progressData[userId] = updatedProgress;
-
-    if (!saveProgress(progressData)) {
-      return {
-        success: false,
-        message: "Unable to save student progress.",
-      };
-    }
-
-    if (!saveChallengeCompletions(completions)) {
-      // Restore previous progress if saving completion fails
-      progressData[userId] = progress;
-      saveProgress(progressData);
-
-      return {
-        success: false,
-        message: "Unable to save challenge completion.",
-      };
-    }
-
-    return {
-      success: true,
-      alreadyCompleted: false,
-      pointsEarned: pointsEarned,
-      totalPoints: updatedProgress.points,
-      completion: completionRecord,
-      progress: updatedProgress,
-      message: "Challenge completed successfully!",
-    };
-  }
-
-  // ======================================================
-  // 8. SUBMISSION HISTORY MANAGEMENT
-  // ======================================================
-
+  // 8. SUBMISSION HISTORY
   function getSubmissions() {
     const submissions = get(KEYS.SUBMISSIONS);
-
     return Array.isArray(submissions) ? submissions : [];
   }
 
@@ -380,30 +198,23 @@ const CodifyStorage = (() => {
   }
 
   function addSubmission(submission) {
-    if (!submission) {
-      return false;
-    }
+    if (!submission) return false;
 
     const submissions = getSubmissions();
-
     submissions.push(submission);
 
     return saveSubmissions(submissions);
   }
 
-  // Get submissions belonging to a specific student
   function getUserSubmissions(userId) {
     if (!userId) return [];
 
     return getSubmissions().filter(
-      (submission) => String(submission.userId) === String(userId),
+      (item) => String(item.userId) === String(userId),
     );
   }
 
-  // ======================================================
-  // 9. RECORD SUBMISSION AND AWARD POINTS
-  // ======================================================
-
+  // 9. EXERCISE SUBMISSION AND POINTS
   function recordSubmission(userId, exercise, submission, isCorrect) {
     if (!userId || !exercise || !submission) {
       return {
@@ -413,7 +224,6 @@ const CodifyStorage = (() => {
     }
 
     const progress = getUserProgress(userId);
-
     const completedExercises = [...progress.completedExercises];
 
     const alreadyCompleted = completedExercises.some(
@@ -423,63 +233,40 @@ const CodifyStorage = (() => {
     let pointsEarned = 0;
     let completedNow = false;
 
-    // Award points only for the first correct completion
     if (isCorrect && !alreadyCompleted) {
       completedExercises.push(exercise.id);
-
       pointsEarned = Math.max(0, Number(exercise.points) || 0);
-
       completedNow = true;
     }
 
-    // Prepare submission record
     const submissionRecord = {
       ...submission,
-
-      userId: userId,
-
+      userId,
       exerciseId: exercise.id,
-
       exerciseTitle: exercise.title,
-
       language: exercise.language,
-
       status: isCorrect ? "completed" : "incorrect",
-
       isCorrect: Boolean(isCorrect),
-
-      pointsEarned: pointsEarned,
-
+      pointsEarned,
       submittedAt: submission.submittedAt || new Date().toISOString(),
     };
 
-    // Update student's progress
     const updatedProgress = {
       ...progress,
-
-      completedExercises: completedExercises,
-
+      completedExercises,
       points: progress.points + pointsEarned,
-
       lastActivityDate: new Date().toISOString(),
-
       totalSubmissions: progress.totalSubmissions + 1,
     };
 
-    // Save submission history and progress
     const submissions = getSubmissions();
-
     submissions.push(submissionRecord);
 
     const progressData = getProgress();
-
     progressData[userId] = updatedProgress;
 
-    const submissionsSaved = saveSubmissions(submissions);
-    const progressSaved = saveProgress(progressData);
-
-    if (!submissionsSaved || !progressSaved) {
-      console.error("Unable to save complete submission data.");
+    if (!saveSubmissions(submissions) || !saveProgress(progressData)) {
+      console.error("Unable to save submission data.");
 
       return {
         success: false,
@@ -489,51 +276,159 @@ const CodifyStorage = (() => {
 
     return {
       success: true,
-
       isCorrect: Boolean(isCorrect),
-
-      completedNow: completedNow,
-
-      alreadyCompleted: alreadyCompleted,
-
-      pointsEarned: pointsEarned,
-
+      completedNow,
+      alreadyCompleted,
+      pointsEarned,
       totalPoints: updatedProgress.points,
-
       completedCount: updatedProgress.completedExercises.length,
-
       progress: updatedProgress,
     };
   }
 
-  // ======================================================
-  // 10. EXPORT FUNCTIONS
-  // ======================================================
+  // 10. CHALLENGE COMPLETIONS
+  function getChallengeCompletions() {
+    const completions = get(KEYS.CHALLENGE_COMPLETIONS);
+    return Array.isArray(completions) ? completions : [];
+  }
 
+  function saveChallengeCompletions(completions) {
+    return set(KEYS.CHALLENGE_COMPLETIONS, completions);
+  }
+
+  function getUserChallengeCompletions(userId) {
+    if (!userId) return [];
+
+    return getChallengeCompletions().filter(
+      (item) => String(item.userId) === String(userId),
+    );
+  }
+
+  function isChallengeCompleted(userId, challengeId, period) {
+    if (!userId || !challengeId) return false;
+
+    return getUserChallengeCompletions(userId).some(
+      (item) =>
+        String(item.challengeId) === String(challengeId) &&
+        (!period || item.challengePeriod === period),
+    );
+  }
+
+  function recordChallengeCompletion(userId, challenge, period) {
+    if (!userId || !challenge || !challenge.id) {
+      return {
+        success: false,
+        message: "Missing challenge information.",
+      };
+    }
+
+    const challengePeriod =
+      period || challenge.period || challenge.challengePeriod || "daily";
+
+    const completions = getChallengeCompletions();
+
+    const alreadyCompleted = completions.some(
+      (item) =>
+        String(item.userId) === String(userId) &&
+        String(item.challengeId) === String(challenge.id) &&
+        item.challengePeriod === challengePeriod,
+    );
+
+    if (alreadyCompleted) {
+      return {
+        success: true,
+        alreadyCompleted: true,
+        pointsEarned: 0,
+      };
+    }
+
+    const pointsEarned = Math.max(0, Number(challenge.points) || 0);
+
+    completions.push({
+      userId,
+      challengeId: challenge.id,
+      challengeTitle: challenge.title || "Challenge",
+      challengeType: challenge.type || "general",
+      challengePeriod,
+      pointsEarned,
+      completedAt: new Date().toISOString(),
+    });
+
+    if (!saveChallengeCompletions(completions)) {
+      return {
+        success: false,
+        message: "Unable to save challenge completion.",
+      };
+    }
+
+    const progress = getUserProgress(userId);
+
+    const updatedProgress = {
+      ...progress,
+      points: progress.points + pointsEarned,
+      lastActivityDate: new Date().toISOString(),
+    };
+
+    if (!updateUserProgress(userId, updatedProgress)) {
+      return {
+        success: false,
+        message: "Unable to update challenge points.",
+      };
+    }
+
+    return {
+      success: true,
+      alreadyCompleted: false,
+      pointsEarned,
+      totalPoints: updatedProgress.points,
+    };
+  }
+
+  // 11. STUDENT STATISTICS
+  function getUserStatistics(userId) {
+    const progress = getUserProgress(userId);
+    const submissions = getUserSubmissions(userId);
+    const challenges = getUserChallengeCompletions(userId);
+
+    const successful = submissions.filter(
+      (item) => item.isCorrect === true || item.status === "completed",
+    ).length;
+
+    return {
+      completedExercises: progress.completedExercises.length,
+      totalSubmissions: submissions.length,
+      successfulSubmissions: successful,
+      failedSubmissions: submissions.length - successful,
+      totalPoints: progress.points,
+      completedChallenges: new Set(challenges.map((item) => item.challengeId))
+        .size,
+    };
+  }
+
+  // 12. EXPORT FUNCTIONS
   return {
     KEYS,
 
-    // General
     get,
     set,
     remove,
 
-    // Users
     getUsers,
     saveUsers,
     findUser,
 
-    // Sessions
     saveSession,
     getSession,
     clearSession,
 
-    // Exercises
     getExercises,
     saveExercises,
     getExerciseById,
 
-    // Progress
+    getChallenges,
+    saveChallenges,
+    getChallengeById,
+
     getProgress,
     saveProgress,
     getUserProgress,
@@ -542,23 +437,19 @@ const CodifyStorage = (() => {
     getUserPoints,
     getCompletedCount,
 
-    // Programming Challenges
-    getChallenges,
-    saveChallenges,
-    getChallengeById,
+    getSubmissions,
+    saveSubmissions,
+    addSubmission,
+    getUserSubmissions,
+
+    recordSubmission,
+
     getChallengeCompletions,
     saveChallengeCompletions,
     getUserChallengeCompletions,
     isChallengeCompleted,
     recordChallengeCompletion,
 
-    // Submissions
-    getSubmissions,
-    saveSubmissions,
-    addSubmission,
-    getUserSubmissions,
-
-    // Scoring
-    recordSubmission,
+    getUserStatistics,
   };
 })();

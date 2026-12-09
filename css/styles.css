@@ -1533,3 +1533,18 @@ a:focus-visible {
     min-height: 400px;
   }
 }
+
+/* Progress Tracker Chart Containers */
+.progress-chart-container {
+  position: relative;
+  width: 100%;
+  height: 300px;
+  min-height: 300px;
+  padding: 10px;
+}
+
+.progress-chart-container canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}

@@ -521,6 +521,334 @@ const CodifyCodeRunner = (() => {
   }
 
   // =========================================
+  // 13.5. PROGRAMMING CHALLENGES EXECUTION
+  // =========================================
+
+  function displayChallengeOutput(message, type = "normal") {
+    const output = document.getElementById("challengeOutput");
+
+    if (!output) {
+      console.error("Challenge output element #challengeOutput was not found.");
+      return;
+    }
+
+    output.className = "exercise-output";
+
+    if (type === "error") {
+      output.classList.add("error");
+    }
+
+    if (type === "success") {
+      output.classList.add("success");
+    }
+
+    output.textContent = message;
+  }
+
+  // Generate the completion period for daily and weekly challenges
+  function getChallengePeriodForRunner(challenge) {
+    const now = new Date();
+
+    if (challenge.type === "daily") {
+      return [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, "0"),
+        String(now.getDate()).padStart(2, "0"),
+      ].join("-");
+    }
+
+    if (challenge.type === "weekly") {
+      const monday = new Date(now);
+      const day = monday.getDay();
+
+      monday.setDate(monday.getDate() - (day === 0 ? 6 : day - 1));
+
+      return [
+        monday.getFullYear(),
+        String(monday.getMonth() + 1).padStart(2, "0"),
+        String(monday.getDate()).padStart(2, "0"),
+      ].join("-");
+    }
+
+    return "available";
+  }
+
+  // Run challenge code using the existing Judge0 connection
+  async function executeChallenge(data) {
+    if (isExecuting) return null;
+
+    if (!data || !data.challenge) {
+      displayChallengeOutput(
+        "Unable to identify the current programming challenge.",
+        "error",
+      );
+      return null;
+    }
+
+    const challenge = data.challenge;
+    const languageId = getLanguageId(challenge.language);
+
+    if (!languageId) {
+      displayChallengeOutput(
+        "Unsupported language. Supported languages: Java, C, and JavaScript.",
+        "error",
+      );
+      return null;
+    }
+
+    if (!data.sourceCode || !data.sourceCode.trim()) {
+      displayChallengeOutput("Please write some code first.", "error");
+      return null;
+    }
+
+    isExecuting = true;
+
+    try {
+      displayChallengeOutput(
+        "Submitting your challenge code to Judge0...\nPlease wait.",
+      );
+
+      const token = await createSubmission(
+        data.sourceCode,
+        languageId,
+        data.stdin,
+      );
+
+      const result = await waitForResult(token);
+
+      displayChallengeOutput(
+        formatResult(result),
+        result.status?.id === 3 ? "success" : "error",
+      );
+
+      return result;
+    } catch (error) {
+      console.error("Codify Challenge Runner:", error);
+
+      displayChallengeOutput(
+        "CHALLENGE EXECUTION ERROR\n\n" + error.message,
+        "error",
+      );
+
+      return null;
+    } finally {
+      isExecuting = false;
+    }
+  }
+
+  // Submit challenge code against every configured test case
+  async function submitChallenge(data) {
+    if (isExecuting) return null;
+
+    if (!data || !data.challenge) {
+      displayChallengeOutput(
+        "Unable to identify the current programming challenge.",
+        "error",
+      );
+      return null;
+    }
+
+    const challenge = data.challenge;
+    const testCases = Array.isArray(challenge.testCases)
+      ? challenge.testCases
+      : [];
+
+    const languageId = getLanguageId(challenge.language);
+
+    if (!languageId) {
+      displayChallengeOutput(
+        "Unsupported language. Supported languages: Java, C, and JavaScript.",
+        "error",
+      );
+      return null;
+    }
+
+    if (!data.sourceCode || !data.sourceCode.trim()) {
+      displayChallengeOutput("Please write some code first.", "error");
+      return null;
+    }
+
+    if (testCases.length === 0) {
+      displayChallengeOutput(
+        "This challenge has no test cases configured yet.",
+        "error",
+      );
+      return null;
+    }
+
+    if (
+      typeof CodifyStorage === "undefined" ||
+      typeof CodifyStorage.recordChallengeCompletion !== "function"
+    ) {
+      displayChallengeOutput(
+        "Challenge storage is not configured correctly. Please check storage.js.",
+        "error",
+      );
+      return null;
+    }
+
+    if (
+      typeof currentCodifyUser === "undefined" ||
+      !currentCodifyUser ||
+      !currentCodifyUser.userId
+    ) {
+      displayChallengeOutput(
+        "Unable to identify the current student. Please log in again.",
+        "error",
+      );
+      return null;
+    }
+
+    isExecuting = true;
+
+    try {
+      let passedCount = 0;
+      const totalCount = testCases.length;
+      const feedback = [];
+
+      displayChallengeOutput(
+        `Running challenge test cases...\nTotal test cases: ${totalCount}`,
+      );
+
+      for (let index = 0; index < testCases.length; index++) {
+        const testCase = testCases[index];
+
+        const token = await createSubmission(
+          data.sourceCode,
+          languageId,
+          testCase.input || "",
+        );
+
+        const result = await waitForResult(token);
+
+        const expectedOutput =
+          testCase.expectedOutput !== undefined
+            ? testCase.expectedOutput
+            : testCase.expected;
+
+        const actualOutput = normalizeOutput(result.stdout);
+        const correctOutput = normalizeOutput(expectedOutput);
+
+        const passed =
+          result.status?.id === 3 &&
+          expectedOutput !== undefined &&
+          expectedOutput !== null &&
+          actualOutput === correctOutput;
+
+        if (passed) {
+          passedCount++;
+          feedback.push(`Test Case ${index + 1}: PASSED`);
+        } else {
+          feedback.push(`Test Case ${index + 1}: FAILED`);
+
+          // Do not reveal hidden test case details
+          if (!testCase.hidden) {
+            feedback.push(
+              `Expected: ${correctOutput}`,
+              `Actual: ${actualOutput}`,
+            );
+          }
+
+          if (result.status?.id !== 3) {
+            feedback.push(
+              `Execution Status: ${result.status?.description || "Unknown"}`,
+            );
+          }
+        }
+
+        displayChallengeOutput(
+          `Checking test cases...\n\n${feedback.join("\n")}\n\n` +
+            `Progress: ${index + 1}/${totalCount}`,
+        );
+      }
+
+      // Award points only when every test case passes
+      if (passedCount === totalCount) {
+        const period = getChallengePeriodForRunner(challenge);
+
+        const record = CodifyStorage.recordChallengeCompletion(
+          currentCodifyUser.userId,
+          challenge,
+          period,
+        );
+
+        if (!record || !record.success) {
+          displayChallengeOutput(
+            `All ${totalCount} test cases passed, but completion could not be saved.\n\n` +
+              (record?.message || "Please try again."),
+            "error",
+          );
+          return record;
+        }
+
+        let successMessage =
+          `CHALLENGE COMPLETED!\n\n` +
+          `All ${totalCount} test cases passed.\n\n`;
+
+        if (record.alreadyCompleted) {
+          successMessage +=
+            "You have already completed this challenge for this period.\n" +
+            "No additional points were awarded.";
+        } else {
+          successMessage +=
+            `You earned ${record.pointsEarned} points!\n` +
+            `Total Points: ${record.totalPoints}`;
+        }
+
+        displayChallengeOutput(successMessage, "success");
+
+        // Refresh dashboard information when available
+        if (typeof initializeDashboardStatistics === "function") {
+          initializeDashboardStatistics();
+        }
+
+        if (typeof initializeProgressOverview === "function") {
+          initializeProgressOverview();
+        }
+
+        if (typeof initializeRecentActivity === "function") {
+          initializeRecentActivity();
+        }
+
+        if (typeof initializeAchievements === "function") {
+          initializeAchievements();
+        }
+
+        if (typeof renderProgrammingChallenges === "function") {
+          renderProgrammingChallenges();
+        }
+
+        return record;
+      }
+
+      displayChallengeOutput(
+        `CHALLENGE NOT COMPLETED\n\n` +
+          `${passedCount}/${totalCount} test cases passed.\n\n` +
+          `${feedback.join("\n")}\n\n` +
+          "Review your code and try again.",
+        "error",
+      );
+
+      return {
+        success: false,
+        passedCount: passedCount,
+        totalCount: totalCount,
+      };
+    } catch (error) {
+      console.error("Codify Challenge Submission:", error);
+
+      displayChallengeOutput(
+        "CHALLENGE SUBMISSION ERROR\n\n" + error.message,
+        "error",
+      );
+
+      return null;
+    } finally {
+      isExecuting = false;
+    }
+  }
+
+  // =========================================
   // 14. EVENT LISTENERS
   // =========================================
 
@@ -533,19 +861,20 @@ const CodifyCodeRunner = (() => {
       await submitExercise(event.detail);
     });
 
+    window.addEventListener("codify:run-challenge", async function (event) {
+      await executeChallenge(event.detail);
+    });
+
+    window.addEventListener("codify:submit-challenge", async function (event) {
+      console.log("SUBMIT CHALLENGE EVENT RECEIVED:", event.detail);
+      await submitChallenge(event.detail);
+    });
     console.log("Codify Judge0 Code Runner initialized.");
   }
 
-  // =========================================
-  // 15. PUBLIC METHODS
-  // =========================================
-
   return {
     initialize,
-    executeCode,
-    submitExercise,
   };
 })();
 
-// Initialize the code runner
 CodifyCodeRunner.initialize();

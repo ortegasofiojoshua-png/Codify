@@ -1384,3 +1384,152 @@ a:focus-visible {
     transform: translateX(0);
   }
 }
+
+/* CODIFY CHALLENGE WORKSPACE */
+
+.modal-dialog:has(.codify-workspace) {
+  width: 96%;
+  max-width: 1500px;
+  margin: 1.75rem auto;
+}
+
+.codify-workspace {
+  width: 100%;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.codify-workspace-body {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 0.9fr)
+    minmax(0, 1.4fr)
+    minmax(0, 0.9fr);
+  gap: 15px;
+  min-height: 550px;
+  padding: 20px;
+}
+
+.codify-problem-panel,
+.codify-editor-panel,
+.codify-output-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.codify-editor-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 450px;
+}
+
+.editor-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+}
+
+.monaco-editor-container {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 450px;
+  min-height: 450px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+
+.codify-output-panel {
+  min-width: 0;
+}
+
+.codify-output-panel textarea {
+  width: 100%;
+}
+
+.codify-workspace .modal-header,
+.codify-workspace .modal-footer {
+  border-color: var(--border-color);
+}
+
+@media (max-width: 900px) {
+  .modal-dialog:has(.codify-workspace) {
+    width: 95%;
+  }
+
+  .codify-workspace-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .monaco-editor-container {
+    height: 400px;
+    min-height: 400px;
+  }
+}
+
+/* CODIFY CHALLENGE WORKSPACE FIX */
+
+.codify-workspace {
+  width: 100%;
+}
+
+.codify-workspace-body {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(350px, 1.5fr) minmax(
+      200px,
+      1fr
+    );
+  gap: 15px;
+  min-height: 550px;
+}
+
+.codify-problem-panel,
+.codify-editor-panel,
+.codify-output-panel {
+  min-width: 0;
+}
+
+.codify-editor-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 450px;
+}
+
+.editor-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+}
+
+.monaco-editor-container {
+  display: block;
+  width: 100%;
+  height: 450px;
+  min-height: 450px;
+  overflow: hidden;
+  border: 1px solid #555;
+  border-radius: 6px;
+}
+
+@media (max-width: 900px) {
+  .codify-workspace-body {
+    grid-template-columns: 1fr;
+  }
+
+  .codify-editor-panel {
+    min-height: 400px;
+  }
+
+  .monaco-editor-container {
+    height: 400px;
+    min-height: 400px;
+  }
+}

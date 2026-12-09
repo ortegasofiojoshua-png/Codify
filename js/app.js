@@ -397,13 +397,6 @@ function initializeNavigation() {
       // Refresh progress whenever My Progress is opened.
       if (link.getAttribute("href") === "#progress") {
         initializeEnhancedProgressTracker();
-
-        // Wait until the Progress section is visible.
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            initializeProgressCharts("weekly");
-          });
-        });
       }
     });
   });
@@ -1808,140 +1801,177 @@ function updateProgressElement(key, percentage) {
 // 24. RECENT ACTIVITY
 // ==========================================================
 
-function initializeRecentActivity() {
+async function initializeRecentActivity() {
   const activityList = document.getElementById("activityList");
 
   if (!activityList || !currentCodifyUser) return;
 
-  const submissions = CodifyStorage.getUserSubmissions(currentCodifyUser.userId)
-    .filter((submission) => submission.submittedAt)
-    .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
-    .slice(0, 5);
+  try {
+    const userId = currentCodifyUser.userId;
 
-  if (submissions.length === 0) {
-    activityList.innerHTML = `
-      <div class="empty-state activity-empty">
-        <div class="empty-state-icon">
-          <i class="bi bi-clock-history"></i>
-        </div>
+    const submissions = await CodifyStorage.getUserSubmissionsAsync(userId);
 
-        <h3>No recent activity</h3>
+    // Prevent updating the wrong user's dashboard.
+    if (currentCodifyUser?.userId !== userId) {
+      return;
+    }
 
-        <p>
-          Your completed exercises and submissions
-          will appear here.
-        </p>
-      </div>
-    `;
+    const recentSubmissions = submissions
+      .filter((submission) => submission.submittedAt)
+      .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
+      .slice(0, 5);
 
-    return;
-  }
-
-  activityList.innerHTML = submissions
-    .map((submission) => {
-      const exercise = CodifyStorage.getExerciseById(submission.exerciseId);
-
-      const title =
-        exercise?.title || submission.exerciseTitle || "Exercise submission";
-
-      const passed = isSubmissionCorrect(submission);
-
-      const submittedDate = new Date(submission.submittedAt);
-
-      const date = isNaN(submittedDate.getTime())
-        ? "Recently"
-        : submittedDate.toLocaleString();
-
-      return `
-        <div class="activity-item">
-          <div class="activity-icon">
-            <i class="bi ${passed ? "bi-check-circle" : "bi-code-slash"}"></i>
+    if (recentSubmissions.length === 0) {
+      activityList.innerHTML = `
+        <div class="empty-state activity-empty">
+          <div class="empty-state-icon">
+            <i class="bi bi-clock-history"></i>
           </div>
 
-          <div class="activity-information">
-            <strong>${escapeHTML(title)}</strong>
-            <span>${escapeHTML(date)}</span>
-          </div>
+          <h3>No recent activity</h3>
 
-          <span class="activity-status">
-            ${passed ? "Passed" : "Attempted"}
-          </span>
+          <p>
+            Your completed exercises and submissions
+            will appear here.
+          </p>
         </div>
       `;
-    })
-    .join("");
+
+      console.log("Recent Activity loaded: no submissions.");
+      return;
+    }
+
+    activityList.innerHTML = recentSubmissions
+      .map((submission) => {
+        const exercise = CodifyStorage.getExerciseById(submission.exerciseId);
+
+        const title =
+          exercise?.title || submission.exerciseTitle || "Exercise submission";
+
+        const passed = isSubmissionCorrect(submission);
+
+        const submittedDate = new Date(submission.submittedAt);
+
+        const date = isNaN(submittedDate.getTime())
+          ? "Recently"
+          : submittedDate.toLocaleString();
+
+        return `
+          <div class="activity-item">
+            <div class="activity-icon">
+              <i class="bi ${passed ? "bi-check-circle" : "bi-code-slash"}"></i>
+            </div>
+
+            <div class="activity-information">
+              <strong>${escapeHTML(title)}</strong>
+              <span>${escapeHTML(date)}</span>
+            </div>
+
+            <span class="activity-status">
+              ${passed ? "Passed" : "Attempted"}
+            </span>
+          </div>
+        `;
+      })
+      .join("");
+
+    console.log(
+      "Recent Activity loaded from async storage:",
+      recentSubmissions.length,
+      "submissions",
+    );
+  } catch (error) {
+    console.error("Recent Activity loading failed:", error);
+  }
 }
 
 // ==========================================================
 // 25. ACHIEVEMENTS
 // ==========================================================
 
-function initializeAchievements() {
+async function initializeAchievements() {
   if (!currentCodifyUser) return;
 
-  const progress = CodifyStorage.getUserProgress(currentCodifyUser.userId);
+  try {
+    const userId = currentCodifyUser.userId;
 
-  const completedCount = Array.isArray(progress.completedExercises)
-    ? progress.completedExercises.length
-    : 0;
+    const [progress, submissions] = await Promise.all([
+      CodifyStorage.getUserProgressAsync(userId),
+      CodifyStorage.getUserSubmissionsAsync(userId),
+    ]);
 
-  const submissions = CodifyStorage.getUserSubmissions(
-    currentCodifyUser.userId,
-  );
+    // Prevent updating the wrong user's dashboard.
+    if (currentCodifyUser?.userId !== userId) {
+      return;
+    }
 
-  const streak = calculateLearningStreak(submissions);
+    const completedCount = Array.isArray(progress.completedExercises)
+      ? progress.completedExercises.length
+      : 0;
 
-  const achievements = [
-    {
-      title: "First Steps",
-      description: "Complete your first exercise.",
-      icon: "bi-flag",
-      unlocked: completedCount >= 1,
-    },
-    {
-      title: "Code Enthusiast",
-      description: "Complete 10 exercises.",
-      icon: "bi-lightning-charge",
-      unlocked: completedCount >= 10,
-    },
-    {
-      title: "Problem Solver",
-      description: "Complete 25 exercises.",
-      icon: "bi-trophy",
-      unlocked: completedCount >= 25,
-    },
-    {
-      title: "Consistency Champion",
-      description: "Maintain a 3-day learning streak.",
-      icon: "bi-calendar-check",
-      unlocked: streak >= 3,
-    },
-  ];
+    const streak = calculateLearningStreak(submissions);
 
-  const achievementGrid = document.querySelector(".achievement-grid");
+    const achievements = [
+      {
+        title: "First Steps",
+        description: "Complete your first exercise.",
+        icon: "bi-flag",
+        unlocked: completedCount >= 1,
+      },
+      {
+        title: "Code Enthusiast",
+        description: "Complete 10 exercises.",
+        icon: "bi-lightning-charge",
+        unlocked: completedCount >= 10,
+      },
+      {
+        title: "Problem Solver",
+        description: "Complete 25 exercises.",
+        icon: "bi-trophy",
+        unlocked: completedCount >= 25,
+      },
+      {
+        title: "Consistency Champion",
+        description: "Maintain a 3-day learning streak.",
+        icon: "bi-calendar-check",
+        unlocked: streak >= 3,
+      },
+    ];
 
-  if (!achievementGrid) return;
+    const achievementGrid = document.querySelector(".achievement-grid");
 
-  achievementGrid.innerHTML = achievements
-    .map(
-      (achievement) => `
-        <div class="achievement-card ${achievement.unlocked ? "" : "locked"}">
-          <div class="achievement-icon">
-            <i class="bi ${achievement.icon}"></i>
+    if (!achievementGrid) return;
+
+    achievementGrid.innerHTML = achievements
+      .map(
+        (achievement) => `
+          <div class="achievement-card ${achievement.unlocked ? "" : "locked"}">
+            <div class="achievement-icon">
+              <i class="bi ${achievement.icon}"></i>
+            </div>
+
+            <div>
+              <h3>${escapeHTML(achievement.title)}</h3>
+              <p>${escapeHTML(achievement.description)}</p>
+            </div>
+
+            <span class="achievement-status">
+              ${achievement.unlocked ? "Unlocked" : "Locked"}
+            </span>
           </div>
+        `,
+      )
+      .join("");
 
-          <div>
-            <h3>${escapeHTML(achievement.title)}</h3>
-            <p>${escapeHTML(achievement.description)}</p>
-          </div>
-
-          <span class="achievement-status">
-            ${achievement.unlocked ? "Unlocked" : "Locked"}
-          </span>
-        </div>
-      `,
-    )
-    .join("");
+    console.log("Achievements loaded from async storage:", {
+      completed: completedCount,
+      streak,
+      unlocked: achievements.filter((item) => item.unlocked).length,
+      total: achievements.length,
+    });
+  } catch (error) {
+    console.error("Achievements loading failed:", error);
+  }
 }
 
 // ==========================================================
@@ -3444,45 +3474,66 @@ function openChallengeDetails(challenge) {
 // PROGRESS OVERVIEW
 // ======================================================
 
-function initializeProgressOverview() {
+async function initializeProgressOverview() {
   if (!currentCodifyUser) return;
 
-  const exercises = CodifyStorage.getExercises() || [];
-  const progress = CodifyStorage.getUserProgress(currentCodifyUser.userId);
+  try {
+    const userId = currentCodifyUser.userId;
 
-  const completedExercises = Array.isArray(progress.completedExercises)
-    ? progress.completedExercises
-    : [];
+    const [exercises, progress] = await Promise.all([
+      CodifyStorage.getExercisesAsync(),
+      CodifyStorage.getUserProgressAsync(userId),
+    ]);
 
-  const totalExercises = exercises.length;
+    // Prevent updating the wrong user's dashboard.
+    if (currentCodifyUser?.userId !== userId) {
+      return;
+    }
 
-  const completedCount = completedExercises.filter((id) =>
-    exercises.some((exercise) => exercise.id === id),
-  ).length;
+    const completedExercises = Array.isArray(progress.completedExercises)
+      ? progress.completedExercises.map(String)
+      : [];
 
-  const percentage =
-    totalExercises > 0
-      ? Math.round((completedCount / totalExercises) * 100)
-      : 0;
+    const totalExercises = exercises.length;
 
-  updateProgressElement("overall", percentage);
-
-  ["java", "javascript", "c", "html"].forEach((language) => {
-    const languageExercises = exercises.filter(
-      (exercise) => exercise.language === language,
-    );
-
-    const completed = languageExercises.filter((exercise) =>
-      completedExercises.includes(exercise.id),
+    const completedCount = completedExercises.filter((id) =>
+      exercises.some((exercise) => String(exercise.id) === id),
     ).length;
 
-    const languagePercentage =
-      languageExercises.length > 0
-        ? Math.round((completed / languageExercises.length) * 100)
+    const percentage =
+      totalExercises > 0
+        ? Math.round((completedCount / totalExercises) * 100)
         : 0;
 
-    updateProgressElement(language, languagePercentage);
-  });
+    // Update overall progress.
+    updateProgressElement("overall", percentage);
+
+    // Update individual language progress.
+    ["java", "javascript", "c", "html"].forEach((language) => {
+      const languageExercises = exercises.filter(
+        (exercise) => exercise.language === language,
+      );
+
+      const completed = languageExercises.filter((exercise) =>
+        completedExercises.includes(String(exercise.id)),
+      ).length;
+
+      const languagePercentage =
+        languageExercises.length > 0
+          ? Math.round((completed / languageExercises.length) * 100)
+          : 0;
+
+      updateProgressElement(language, languagePercentage);
+    });
+
+    console.log("Progress Overview loaded from async storage:", {
+      completed: completedCount,
+      total: totalExercises,
+      percentage: percentage + "%",
+    });
+  } catch (error) {
+    console.error("Progress Overview loading failed:", error);
+  }
 }
 
 // ======================================================
@@ -3492,126 +3543,151 @@ function initializeProgressOverview() {
 let codifyActivityChart = null;
 let codifySubmissionChart = null;
 
-function initializeProgressCharts(range = "week") {
+async function initializeProgressCharts(range = "week") {
   if (!currentCodifyUser || typeof Chart === "undefined") {
     console.warn("Progress charts unavailable: user or Chart.js missing.");
     return;
   }
 
-  const userId = currentCodifyUser.userId;
-  const submissions = CodifyStorage.getUserSubmissions(userId) || [];
+  try {
+    const userId = currentCodifyUser.userId;
 
-  const activityCanvas = document.getElementById("progressActivityChart");
-  const submissionCanvas = document.getElementById("progressSubmissionChart");
+    const submissions = await CodifyStorage.getUserSubmissionsAsync(userId);
 
-  if (!activityCanvas || !submissionCanvas) {
-    console.warn("Progress chart canvas elements were not found.");
-    return;
-  }
+    // Prevent updating charts for a different logged-in user.
+    if (currentCodifyUser?.userId !== userId) {
+      return;
+    }
 
-  // Accept both weekly/monthly and week/month.
-  const normalizedRange = ["month", "monthly"].includes(range)
-    ? "month"
-    : "week";
+    const activityCanvas = document.getElementById("progressActivityChart");
 
-  const days = normalizedRange === "month" ? 30 : 7;
+    const submissionCanvas = document.getElementById("progressSubmissionChart");
 
-  const labels = [];
-  const activityData = [];
-  const successfulData = [];
-  const failedData = [];
+    if (!activityCanvas || !submissionCanvas) {
+      console.warn("Progress chart canvas elements were not found.");
+      return;
+    }
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+    // Accept both weekly/monthly and week/month.
+    const normalizedRange = ["month", "monthly"].includes(range)
+      ? "month"
+      : "week";
 
-  for (let i = days - 1; i >= 0; i--) {
-    const date = new Date(today);
-    date.setDate(today.getDate() - i);
+    const days = normalizedRange === "month" ? 30 : 7;
 
-    labels.push(
-      date.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      }),
-    );
+    const labels = [];
+    const activityData = [];
+    const successfulData = [];
+    const failedData = [];
 
-    const dailySubmissions = submissions.filter((submission) => {
-      const submittedDate = new Date(submission.submittedAt);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
 
-      return (
-        !isNaN(submittedDate.getTime()) &&
-        submittedDate.toDateString() === date.toDateString()
+    for (let i = days - 1; i >= 0; i--) {
+      const date = new Date(today);
+      date.setDate(today.getDate() - i);
+
+      labels.push(
+        date.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+        }),
       );
+
+      const dailySubmissions = submissions.filter((submission) => {
+        const submittedDate = new Date(submission.submittedAt);
+
+        return (
+          !isNaN(submittedDate.getTime()) &&
+          submittedDate.toDateString() === date.toDateString()
+        );
+      });
+
+      const successful = dailySubmissions.filter(isSubmissionCorrect).length;
+
+      const failed = dailySubmissions.length - successful;
+
+      activityData.push(dailySubmissions.length);
+      successfulData.push(successful);
+      failedData.push(failed);
+    }
+
+    // Destroy previous chart instances.
+    if (codifyActivityChart) {
+      codifyActivityChart.destroy();
+      codifyActivityChart = null;
+    }
+
+    if (codifySubmissionChart) {
+      codifySubmissionChart.destroy();
+      codifySubmissionChart = null;
+    }
+
+    // Coding activity line chart.
+    codifyActivityChart = new Chart(activityCanvas, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Coding Activity",
+            data: activityData,
+            borderColor: "#6366f1",
+            backgroundColor: "rgba(99, 102, 241, 0.15)",
+            fill: true,
+            tension: 0.35,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { precision: 0 },
+          },
+        },
+      },
     });
 
-    const successful = dailySubmissions.filter(isSubmissionCorrect).length;
-    const failed = dailySubmissions.length - successful;
+    // Successful and failed submissions bar chart.
+    codifySubmissionChart = new Chart(submissionCanvas, {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Successful",
+            data: successfulData,
+            backgroundColor: "#22c55e",
+          },
+          {
+            label: "Failed",
+            data: failedData,
+            backgroundColor: "#ef4444",
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { precision: 0 },
+          },
+        },
+      },
+    });
 
-    activityData.push(dailySubmissions.length);
-    successfulData.push(successful);
-    failedData.push(failed);
+    console.log("Progress charts loaded from async storage:", {
+      range: normalizedRange,
+      submissions: submissions.length,
+    });
+  } catch (error) {
+    console.error("Progress charts loading failed:", error);
   }
-
-  if (codifyActivityChart) codifyActivityChart.destroy();
-  if (codifySubmissionChart) codifySubmissionChart.destroy();
-
-  codifyActivityChart = new Chart(activityCanvas, {
-    type: "line",
-    data: {
-      labels,
-      datasets: [
-        {
-          label: "Coding Activity",
-          data: activityData,
-          borderColor: "#6366f1",
-          backgroundColor: "rgba(99, 102, 241, 0.15)",
-          fill: true,
-          tension: 0.35,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        y: {
-          beginAtZero: true,
-          ticks: { precision: 0 },
-        },
-      },
-    },
-  });
-
-  codifySubmissionChart = new Chart(submissionCanvas, {
-    type: "bar",
-    data: {
-      labels,
-      datasets: [
-        {
-          label: "Successful",
-          data: successfulData,
-          backgroundColor: "#22c55e",
-        },
-        {
-          label: "Failed",
-          data: failedData,
-          backgroundColor: "#ef4444",
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        y: {
-          beginAtZero: true,
-          ticks: { precision: 0 },
-        },
-      },
-    },
-  });
-
-  console.log("Progress charts initialized:", normalizedRange);
 }
 
 // ==========================================================

@@ -1548,3 +1548,26 @@ a:focus-visible {
   width: 100% !important;
   height: 100% !important;
 }
+
+/* ==========================================
+   CODIFY BRAND LOGO
+========================================== */
+
+.codify-logo {
+  display: block;
+  width: 145px;
+  height: 48px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.navbar-brand {
+  display: inline-flex;
+  align-items: center;
+}
+
+.footer-logo {
+  width: 145px;
+  height: 48px;
+  object-fit: contain;
+}

@@ -3830,3 +3830,12 @@ html[data-theme="light"] * {
 #manageExerciseModal * {
   /* No new layout or color rules are applied to either modal here. */
 }
+
+/* Codify Sidebar Logo */
+.codify-logo {
+  display: block;
+  width: 145px;
+  height: 55px;
+  object-fit: contain;
+  object-position: left center;
+}

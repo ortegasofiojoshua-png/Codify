@@ -82,8 +82,14 @@
             </a>
           </div>
 
+          <!-- LEARNING -->
           <div class="nav-section">
             <p class="nav-section-title">LEARNING</p>
+
+            <a href="#programming-challenges" class="sidebar-link">
+              <i class="bi bi-code-square"></i>
+              <span>Programming Challenges</span>
+            </a>
 
             <a href="#recent-activity" class="sidebar-link">
               <i class="bi bi-clock-history"></i>
@@ -96,6 +102,7 @@
             </a>
           </div>
 
+          <!-- ADMIN NAVIGATION -->
           <div class="nav-section admin-navigation" data-role="admin" hidden>
             <p class="nav-section-title">ADMINISTRATION</p>
 
@@ -319,6 +326,134 @@
                 </div>
                 <h3 data-stat="accuracy">0%</h3>
                 <p>Successful submissions</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- PROGRAMMING CHALLENGES -->
+          <section
+            class="programming-challenges-section"
+            id="programming-challenges"
+          >
+            <div class="section-heading">
+              <div>
+                <h2>Programming Challenges</h2>
+                <p>
+                  Test your programming skills, solve problems, and earn points.
+                </p>
+              </div>
+            </div>
+
+            <!-- CHALLENGE TABS -->
+            <div class="exercise-filters challenge-tabs">
+              <button
+                class="filter-button active"
+                type="button"
+                data-challenge-tab="daily"
+              >
+                Daily
+              </button>
+
+              <button
+                class="filter-button"
+                type="button"
+                data-challenge-tab="weekly"
+              >
+                Weekly
+              </button>
+
+              <button
+                class="filter-button"
+                type="button"
+                data-challenge-tab="available"
+              >
+                Available
+              </button>
+
+              <button
+                class="filter-button"
+                type="button"
+                data-challenge-tab="completed"
+              >
+                Completed
+              </button>
+            </div>
+
+            <!-- CHALLENGE FILTERS -->
+            <div class="challenge-filters">
+              <select
+                id="challengeLanguageFilter"
+                class="form-select"
+                aria-label="Filter challenges by language"
+              >
+                <option value="all">All Languages</option>
+                <option value="java">Java</option>
+                <option value="javascript">JavaScript</option>
+                <option value="c">C Programming</option>
+              </select>
+
+              <select
+                id="challengeDifficultyFilter"
+                class="form-select"
+                aria-label="Filter challenges by difficulty"
+              >
+                <option value="all">All Difficulties</option>
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+              </select>
+
+              <select
+                id="challengeCategoryFilter"
+                class="form-select"
+                aria-label="Filter challenges by category"
+              >
+                <option value="all">All Categories</option>
+                <option value="fundamentals">Fundamentals</option>
+                <option value="operators">Operators</option>
+                <option value="conditionals">Conditional Statements</option>
+                <option value="loops">Loops</option>
+                <option value="arrays">Arrays</option>
+                <option value="functions">Functions & Methods</option>
+                <option value="oop">Object-Oriented Programming</option>
+                <option value="data-structures">Data Structures</option>
+              </select>
+
+              <select
+                id="challengeTypeFilter"
+                class="form-select"
+                aria-label="Filter challenges by type"
+              >
+                <option value="all">All Types</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="regular">Regular</option>
+              </select>
+
+              <select
+                id="challengeStatusFilter"
+                class="form-select"
+                aria-label="Filter challenges by completion status"
+              >
+                <option value="all">All Statuses</option>
+                <option value="available">Available</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
+
+            <!-- CHALLENGE LIST -->
+            <div class="challenge-list" id="challengeList">
+              <div class="empty-state">
+                <div class="empty-state-icon">
+                  <i class="bi bi-code-square"></i>
+                </div>
+
+                <h3>No challenges available yet</h3>
+
+                <p>
+                  Programming challenges will appear here once they have been
+                  added.
+                </p>
               </div>
             </div>
           </section>

@@ -320,10 +320,17 @@ const CodifyCodeRunner = (() => {
       );
 
       // Create submission
+      const testInput =
+        testCase.input !== undefined && testCase.input !== null
+          ? String(testCase.input)
+          : testCase.stdin !== undefined && testCase.stdin !== null
+            ? String(testCase.stdin)
+            : "";
+
       const token = await createSubmission(
         data.sourceCode,
         languageId,
-        data.stdin,
+        testInput,
       );
 
       displayOutput(
@@ -637,12 +644,13 @@ const CodifyCodeRunner = (() => {
   }
 
   // Submit challenge code against every configured test case
+
   async function submitChallenge(data) {
     if (isExecuting) return null;
 
     if (!data || !data.challenge) {
       displayChallengeOutput(
-        "Unable to identify the current programming challenge.",
+        "Unable to identify the current challenge.",
         "error",
       );
       return null;
@@ -656,23 +664,17 @@ const CodifyCodeRunner = (() => {
     const languageId = getLanguageId(challenge.language);
 
     if (!languageId) {
-      displayChallengeOutput(
-        "Unsupported language. Supported languages: Java, C, and JavaScript.",
-        "error",
-      );
+      displayChallengeOutput("Unsupported programming language.", "error");
       return null;
     }
 
     if (!data.sourceCode || !data.sourceCode.trim()) {
-      displayChallengeOutput("Please write some code first.", "error");
+      displayChallengeOutput("Please write your solution first.", "error");
       return null;
     }
 
-    if (testCases.length === 0) {
-      displayChallengeOutput(
-        "This challenge has no test cases configured yet.",
-        "error",
-      );
+    if (!testCases.length) {
+      displayChallengeOutput("No test cases are configured.", "error");
       return null;
     }
 
@@ -680,10 +682,7 @@ const CodifyCodeRunner = (() => {
       typeof CodifyStorage === "undefined" ||
       typeof CodifyStorage.recordChallengeCompletion !== "function"
     ) {
-      displayChallengeOutput(
-        "Challenge storage is not configured correctly. Please check storage.js.",
-        "error",
-      );
+      displayChallengeOutput("Challenge storage is unavailable.", "error");
       return null;
     }
 
@@ -692,10 +691,7 @@ const CodifyCodeRunner = (() => {
       !currentCodifyUser ||
       !currentCodifyUser.userId
     ) {
-      displayChallengeOutput(
-        "Unable to identify the current student. Please log in again.",
-        "error",
-      );
+      displayChallengeOutput("Please log in again.", "error");
       return null;
     }
 
@@ -703,37 +699,45 @@ const CodifyCodeRunner = (() => {
 
     try {
       let passedCount = 0;
-      const totalCount = testCases.length;
       const feedback = [];
 
-      displayChallengeOutput(
-        `Running challenge test cases...\nTotal test cases: ${totalCount}`,
-      );
+      displayChallengeOutput("Running programming challenge...");
 
       for (let index = 0; index < testCases.length; index++) {
         const testCase = testCases[index];
 
-        const token = await createSubmission(
-          data.sourceCode,
-          languageId,
-          testCase.input || "",
-        );
-
-        const result = await waitForResult(token);
+        const testInput =
+          testCase.input !== undefined && testCase.input !== null
+            ? String(testCase.input)
+            : testCase.stdin !== undefined && testCase.stdin !== null
+              ? String(testCase.stdin)
+              : "";
 
         const expectedOutput =
           testCase.expectedOutput !== undefined
             ? testCase.expectedOutput
-            : testCase.expected;
+            : testCase.expected !== undefined
+              ? testCase.expected
+              : testCase.output;
+
+        if (expectedOutput === undefined || expectedOutput === null) {
+          feedback.push(`Test Case ${index + 1}: Invalid expected output.`);
+          continue;
+        }
+
+        const token = await createSubmission(
+          data.sourceCode,
+          languageId,
+          testInput,
+        );
+
+        const result = await waitForResult(token);
 
         const actualOutput = normalizeOutput(result.stdout);
         const correctOutput = normalizeOutput(expectedOutput);
 
         const passed =
-          result.status?.id === 3 &&
-          expectedOutput !== undefined &&
-          expectedOutput !== null &&
-          actualOutput === correctOutput;
+          result.status?.id === 3 && actualOutput === correctOutput;
 
         if (passed) {
           passedCount++;
@@ -741,104 +745,106 @@ const CodifyCodeRunner = (() => {
         } else {
           feedback.push(`Test Case ${index + 1}: FAILED`);
 
-          // Do not reveal hidden test case details
           if (!testCase.hidden) {
-            feedback.push(
-              `Expected: ${correctOutput}`,
-              `Actual: ${actualOutput}`,
-            );
+            feedback.push(`Expected: ${correctOutput}`);
+            feedback.push(`Actual: ${actualOutput}`);
           }
 
           if (result.status?.id !== 3) {
             feedback.push(
               `Execution Status: ${result.status?.description || "Unknown"}`,
             );
+
+            if (result.compile_output) {
+              feedback.push(`Compile Error:\n${result.compile_output}`);
+            }
+
+            if (result.stderr) {
+              feedback.push(`Runtime Error:\n${result.stderr}`);
+            }
+
+            if (result.message) {
+              feedback.push(`Message:\n${result.message}`);
+            }
           }
         }
 
         displayChallengeOutput(
           `Checking test cases...\n\n${feedback.join("\n")}\n\n` +
-            `Progress: ${index + 1}/${totalCount}`,
+            `Progress: ${index + 1}/${testCases.length}`,
         );
       }
 
-      // Award points only when every test case passes
-      if (passedCount === totalCount) {
-        const period = getChallengePeriodForRunner(challenge);
-
-        const record = CodifyStorage.recordChallengeCompletion(
-          currentCodifyUser.userId,
-          challenge,
-          period,
+      if (passedCount !== testCases.length) {
+        displayChallengeOutput(
+          `CHALLENGE NOT COMPLETED\n\n` +
+            `${passedCount}/${testCases.length} test cases passed.\n\n` +
+            feedback.join("\n"),
+          "error",
         );
 
-        if (!record || !record.success) {
-          displayChallengeOutput(
-            `All ${totalCount} test cases passed, but completion could not be saved.\n\n` +
-              (record?.message || "Please try again."),
-            "error",
-          );
-          return record;
-        }
+        return {
+          success: false,
+          passedCount,
+          totalCount: testCases.length,
+        };
+      }
 
-        let successMessage =
-          `CHALLENGE COMPLETED!\n\n` +
-          `All ${totalCount} test cases passed.\n\n`;
+      const period = getChallengePeriodForRunner(challenge);
 
-        if (record.alreadyCompleted) {
-          successMessage +=
-            "You have already completed this challenge for this period.\n" +
-            "No additional points were awarded.";
-        } else {
-          successMessage +=
-            `You earned ${record.pointsEarned} points!\n` +
-            `Total Points: ${record.totalPoints}`;
-        }
+      const record = CodifyStorage.recordChallengeCompletion(
+        currentCodifyUser.userId,
+        challenge,
+        period,
+      );
 
-        displayChallengeOutput(successMessage, "success");
-
-        // Refresh dashboard information when available
-        if (typeof initializeDashboardStatistics === "function") {
-          initializeDashboardStatistics();
-        }
-
-        if (typeof initializeProgressOverview === "function") {
-          initializeProgressOverview();
-        }
-
-        if (typeof initializeRecentActivity === "function") {
-          initializeRecentActivity();
-        }
-
-        if (typeof initializeAchievements === "function") {
-          initializeAchievements();
-        }
-
-        if (typeof renderProgrammingChallenges === "function") {
-          renderProgrammingChallenges();
-        }
-
+      if (!record || !record.success) {
+        displayChallengeOutput(
+          "All test cases passed, but completion could not be saved.\n" +
+            (record?.message || ""),
+          "error",
+        );
         return record;
       }
 
-      displayChallengeOutput(
-        `CHALLENGE NOT COMPLETED\n\n` +
-          `${passedCount}/${totalCount} test cases passed.\n\n` +
-          `${feedback.join("\n")}\n\n` +
-          "Review your code and try again.",
-        "error",
-      );
+      let message = "CHALLENGE COMPLETED!\n\n";
+      message += `All ${testCases.length} test cases passed.\n\n`;
 
-      return {
-        success: false,
-        passedCount: passedCount,
-        totalCount: totalCount,
-      };
+      if (record.alreadyCompleted) {
+        message += "Already completed. No additional points awarded.";
+      } else {
+        message += `You earned ${record.pointsEarned} points!\n`;
+        message += `Total Points: ${record.totalPoints}`;
+      }
+
+      displayChallengeOutput(message, "success");
+
+      if (typeof initializeDashboardStatistics === "function") {
+        initializeDashboardStatistics();
+      }
+
+      if (typeof initializeProgressOverview === "function") {
+        initializeProgressOverview();
+      }
+
+      if (typeof initializeRecentActivity === "function") {
+        initializeRecentActivity();
+      }
+
+      if (typeof initializeAchievements === "function") {
+        initializeAchievements();
+      }
+
+      if (typeof renderProgrammingChallenges === "function") {
+        renderProgrammingChallenges();
+      }
+
+      return record;
     } catch (error) {
-      console.error("Codify Challenge Submission:", error);
+      console.error("Challenge submission error:", error);
 
       displayChallengeOutput(
-        "CHALLENGE SUBMISSION ERROR\n\n" + error.message,
+        `CHALLENGE SUBMISSION ERROR\n\n${error.message}`,
         "error",
       );
 

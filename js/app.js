@@ -1124,7 +1124,7 @@ function openExerciseDetails(exercise) {
             </label>
 
             <textarea
-              id="exerciseInput"
+              id="challengeInput"
               class="form-control"
               rows="5"
               placeholder="Enter program input here..."
@@ -1163,7 +1163,7 @@ function openExerciseDetails(exercise) {
   const submitButton = modalElement.querySelector("#submitExerciseCode");
 
   const outputConsole = modalElement.querySelector("#exerciseOutput");
-  const inputField = modalElement.querySelector("#exerciseInput");
+  const inputField = modalElement.querySelector("#challengeInput");
 
   const resetButton = modalElement.querySelector("#resetExerciseCode");
   const clearButton = modalElement.querySelector("#clearExerciseOutput");

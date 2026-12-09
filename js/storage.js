@@ -11,6 +11,8 @@
  5. Automatic points calculation
  6. Duplicate completion prevention
  7. Theme preference storage
+ 8. Programming Challenges storage
+ 9. Challenge completion tracking
 ==========================================================
 */
 
@@ -26,6 +28,10 @@ const CodifyStorage = (() => {
     PROGRESS: "codify_progress",
     SUBMISSIONS: "codify_submissions",
     THEME: "codify-theme",
+
+    // Programming Challenges
+    CHALLENGES: "codify_challenges",
+    CHALLENGE_COMPLETIONS: "codify_challenge_completions",
   };
 
   // ======================================================
@@ -213,7 +219,154 @@ const CodifyStorage = (() => {
   }
 
   // ======================================================
-  // 7. SUBMISSION HISTORY MANAGEMENT
+  // 7. PROGRAMMING CHALLENGES MANAGEMENT
+  // ======================================================
+
+  // Retrieve all programming challenges
+  function getChallenges() {
+    const challenges = get(KEYS.CHALLENGES);
+
+    return Array.isArray(challenges) ? challenges : [];
+  }
+
+  // Save programming challenges
+  function saveChallenges(challenges) {
+    if (!Array.isArray(challenges)) {
+      return false;
+    }
+
+    return set(KEYS.CHALLENGES, challenges);
+  }
+
+  // Retrieve a challenge using its ID
+  function getChallengeById(challengeId) {
+    return (
+      getChallenges().find(
+        (challenge) => String(challenge.id) === String(challengeId),
+      ) || null
+    );
+  }
+
+  // Retrieve all challenge completion records
+  function getChallengeCompletions() {
+    const completions = get(KEYS.CHALLENGE_COMPLETIONS);
+
+    return Array.isArray(completions) ? completions : [];
+  }
+
+  // Save challenge completion records
+  function saveChallengeCompletions(completions) {
+    if (!Array.isArray(completions)) {
+      return false;
+    }
+
+    return set(KEYS.CHALLENGE_COMPLETIONS, completions);
+  }
+
+  // Retrieve completions belonging to a specific student
+  function getUserChallengeCompletions(userId) {
+    if (!userId) return [];
+
+    return getChallengeCompletions().filter(
+      (completion) => String(completion.userId) === String(userId),
+    );
+  }
+
+  // Check whether a student completed a challenge
+  // during a particular challenge period
+  function isChallengeCompleted(userId, challengeId, period) {
+    if (!userId || !challengeId || !period) {
+      return false;
+    }
+
+    return getChallengeCompletions().some(
+      (completion) =>
+        String(completion.userId) === String(userId) &&
+        String(completion.challengeId) === String(challengeId) &&
+        String(completion.challengePeriod) === String(period),
+    );
+  }
+
+  // Record challenge completion and award points only once
+  function recordChallengeCompletion(userId, challenge, period) {
+    if (!userId || !challenge || !challenge.id || !period) {
+      return {
+        success: false,
+        message: "Missing challenge completion information.",
+      };
+    }
+
+    // Prevent duplicate rewards
+    if (isChallengeCompleted(userId, challenge.id, period)) {
+      return {
+        success: true,
+        alreadyCompleted: true,
+        pointsEarned: 0,
+        totalPoints: getUserPoints(userId),
+        message: "This challenge has already been completed.",
+      };
+    }
+
+    const progress = getUserProgress(userId);
+    const pointsEarned = Math.max(0, Number(challenge.points) || 0);
+    const now = new Date().toISOString();
+
+    // Create completion record
+    const completionRecord = {
+      userId: userId,
+      challengeId: challenge.id,
+      challengeTitle: challenge.title || "Untitled Challenge",
+      challengeType: challenge.type || "available",
+      challengePeriod: period,
+      pointsEarned: pointsEarned,
+      completedAt: now,
+    };
+
+    // Update student progress
+    const updatedProgress = {
+      ...progress,
+      points: progress.points + pointsEarned,
+      lastActivityDate: now,
+    };
+
+    // Save completion record
+    const completions = getChallengeCompletions();
+    completions.push(completionRecord);
+
+    const progressData = getProgress();
+    progressData[userId] = updatedProgress;
+
+    if (!saveProgress(progressData)) {
+      return {
+        success: false,
+        message: "Unable to save student progress.",
+      };
+    }
+
+    if (!saveChallengeCompletions(completions)) {
+      // Restore previous progress if saving completion fails
+      progressData[userId] = progress;
+      saveProgress(progressData);
+
+      return {
+        success: false,
+        message: "Unable to save challenge completion.",
+      };
+    }
+
+    return {
+      success: true,
+      alreadyCompleted: false,
+      pointsEarned: pointsEarned,
+      totalPoints: updatedProgress.points,
+      completion: completionRecord,
+      progress: updatedProgress,
+      message: "Challenge completed successfully!",
+    };
+  }
+
+  // ======================================================
+  // 8. SUBMISSION HISTORY MANAGEMENT
   // ======================================================
 
   function getSubmissions() {
@@ -248,7 +401,7 @@ const CodifyStorage = (() => {
   }
 
   // ======================================================
-  // 8. RECORD SUBMISSION AND AWARD POINTS
+  // 9. RECORD SUBMISSION AND AWARD POINTS
   // ======================================================
 
   function recordSubmission(userId, exercise, submission, isCorrect) {
@@ -354,7 +507,7 @@ const CodifyStorage = (() => {
   }
 
   // ======================================================
-  // 9. EXPORT FUNCTIONS
+  // 10. EXPORT FUNCTIONS
   // ======================================================
 
   return {
@@ -388,6 +541,16 @@ const CodifyStorage = (() => {
     isExerciseCompleted,
     getUserPoints,
     getCompletedCount,
+
+    // Programming Challenges
+    getChallenges,
+    saveChallenges,
+    getChallengeById,
+    getChallengeCompletions,
+    saveChallengeCompletions,
+    getUserChallengeCompletions,
+    isChallengeCompleted,
+    recordChallengeCompletion,
 
     // Submissions
     getSubmissions,

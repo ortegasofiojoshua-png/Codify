@@ -442,12 +442,16 @@ const CodifyStorage = (() => {
 
   async function getAsync(key) {
     try {
+      // Wait for pending localStorage-to-IndexedDB writes.
+      await indexedDBWriteQueue;
+
       const value = await CodifyDatabase.get(key);
 
       if (value !== null) {
         return value;
       }
 
+      // Fallback to localStorage if IndexedDB has no record.
       const rawValue = localStorage.getItem(key);
 
       if (rawValue === null) {
@@ -501,6 +505,65 @@ const CodifyStorage = (() => {
   }
 
   // ==========================================================
+  // ASYNC USER DATA FUNCTIONS
+  // ==========================================================
+
+  async function getSessionAsync() {
+    return (await getAsync(KEYS.SESSION)) || null;
+  }
+
+  async function getExercisesAsync() {
+    const exercises = await getAsync(KEYS.EXERCISES);
+    return Array.isArray(exercises) ? exercises : [];
+  }
+
+  async function getUserProgressAsync(userId) {
+    const defaultProgress = {
+      completedExercises: [],
+      points: 0,
+      lastActivityDate: null,
+      totalSubmissions: 0,
+    };
+
+    if (!userId) {
+      return defaultProgress;
+    }
+
+    const progress = await getAsync(KEYS.PROGRESS);
+    const userProgress = progress?.[userId] || {};
+
+    return {
+      ...userProgress,
+      completedExercises: Array.isArray(userProgress.completedExercises)
+        ? userProgress.completedExercises
+        : [],
+      points: Number(userProgress.points) || 0,
+      lastActivityDate: userProgress.lastActivityDate || null,
+      totalSubmissions: Number(userProgress.totalSubmissions) || 0,
+    };
+  }
+
+  async function getUserSubmissionsAsync(userId) {
+    if (!userId) return [];
+
+    const submissions = await getAsync(KEYS.SUBMISSIONS);
+
+    return (Array.isArray(submissions) ? submissions : []).filter(
+      (item) => String(item.userId) === String(userId),
+    );
+  }
+
+  async function getUserChallengeCompletionsAsync(userId) {
+    if (!userId) return [];
+
+    const completions = await getAsync(KEYS.CHALLENGE_COMPLETIONS);
+
+    return (Array.isArray(completions) ? completions : []).filter(
+      (item) => String(item.userId) === String(userId),
+    );
+  }
+
+  // ==========================================================
   // 13. EXPORT FUNCTIONS
   // ==========================================================
 
@@ -514,6 +577,15 @@ const CodifyStorage = (() => {
     getAsync,
     setAsync,
     removeAsync,
+
+    // Async session and exercise functions
+    getSessionAsync,
+    getExercisesAsync,
+
+    // Async student progress functions
+    getUserProgressAsync,
+    getUserSubmissionsAsync,
+    getUserChallengeCompletionsAsync,
 
     getUsers,
     saveUsers,

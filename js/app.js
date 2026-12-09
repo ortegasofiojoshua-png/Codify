@@ -1364,43 +1364,54 @@ function openExerciseDetails(exercise) {
 // 19. DASHBOARD STATISTICS
 // ==========================================================
 
-function initializeDashboardStatistics() {
+async function initializeDashboardStatistics() {
   if (!currentCodifyUser) return;
 
   const userId = currentCodifyUser.userId;
 
-  const progress = CodifyStorage.getUserProgress(userId);
-  const submissions = CodifyStorage.getUserSubmissions(userId);
+  try {
+    // Retrieve progress and submissions asynchronously.
+    const [progress, submissions] = await Promise.all([
+      CodifyStorage.getUserProgressAsync(userId),
+      CodifyStorage.getUserSubmissionsAsync(userId),
+    ]);
 
-  const completedExercises = Array.isArray(progress.completedExercises)
-    ? progress.completedExercises
-    : [];
+    // Prevent displaying outdated data if the user changes.
+    if (currentCodifyUser?.userId !== userId) return;
 
-  const totalSubmissions = submissions.length;
+    const completedExercises = Array.isArray(progress.completedExercises)
+      ? progress.completedExercises
+      : [];
 
-  const successfulSubmissions = submissions.filter((submission) =>
-    isSubmissionCorrect(submission),
-  ).length;
+    const totalSubmissions = submissions.length;
 
-  const accuracy =
-    totalSubmissions > 0
-      ? Math.round((successfulSubmissions / totalSubmissions) * 100)
-      : 0;
+    const successfulSubmissions =
+      submissions.filter(isSubmissionCorrect).length;
 
-  const statistics = {
-    completed: completedExercises.length,
-    points: Number(progress.points) || 0,
-    streak: calculateLearningStreak(submissions),
-    accuracy: accuracy + "%",
-  };
+    const accuracy =
+      totalSubmissions > 0
+        ? Math.round((successfulSubmissions / totalSubmissions) * 100)
+        : 0;
 
-  Object.entries(statistics).forEach(([key, value]) => {
-    const element = document.querySelector(`[data-stat="${key}"]`);
+    const statistics = {
+      completed: completedExercises.length,
+      points: Number(progress.points) || 0,
+      streak: calculateLearningStreak(submissions),
+      accuracy: accuracy + "%",
+    };
 
-    if (element) {
-      element.textContent = value;
-    }
-  });
+    Object.entries(statistics).forEach(([key, value]) => {
+      const element = document.querySelector(`[data-stat="${key}"]`);
+
+      if (element) {
+        element.textContent = value;
+      }
+    });
+
+    console.log("Dashboard statistics loaded from async storage:", statistics);
+  } catch (error) {
+    console.error("Dashboard statistics loading failed:", error);
+  }
 }
 
 // ==========================================================
@@ -1500,88 +1511,106 @@ function getLocalDateString(date) {
 // FEATURE 2: ENHANCED PROGRESS TRACKER
 // ==========================================================
 
-function initializeEnhancedProgressTracker() {
-  const session = CodifyStorage.getSession();
+async function initializeEnhancedProgressTracker() {
+  try {
+    const session = await CodifyStorage.getSessionAsync();
 
-  if (!session || !session.userId) {
-    console.warn("No active student session found.");
-    return;
-  }
-
-  const userId = session.userId;
-
-  const exercises = CodifyStorage.getExercises();
-  const progress = CodifyStorage.getUserProgress(userId);
-  const submissions = CodifyStorage.getUserSubmissions(userId);
-  const challengeCompletions =
-    CodifyStorage.getUserChallengeCompletions(userId);
-
-  const completedExercises = Array.isArray(progress.completedExercises)
-    ? [...new Set(progress.completedExercises.map(String))]
-    : [];
-
-  const successfulSubmissions = submissions.filter(isSubmissionCorrect);
-
-  const failedSubmissions = submissions.filter(
-    (submission) => !isSubmissionCorrect(submission),
-  );
-
-  const completedCount = exercises.filter((exercise) =>
-    completedExercises.includes(String(exercise.id)),
-  ).length;
-
-  const totalExercises = exercises.length;
-
-  const overallPercentage =
-    totalExercises > 0
-      ? Math.round((completedCount / totalExercises) * 100)
-      : 0;
-
-  const summary = {
-    exercises: completedCount,
-    challenges: new Set(challengeCompletions.map((item) => item.challengeId))
-      .size,
-    submissions: submissions.length,
-    successful: successfulSubmissions.length,
-    failed: failedSubmissions.length,
-    points: Number(progress.points) || 0,
-    streak: calculateLearningStreak(submissions),
-    percentage: overallPercentage,
-  };
-
-  const summaryElements = {
-    progressExercisesCompleted: summary.exercises,
-    progressChallengesCompleted: summary.challenges,
-    progressTotalSubmissions: summary.submissions,
-    progressSuccessfulSubmissions: summary.successful,
-    progressFailedSubmissions: summary.failed,
-    progressTotalPoints: summary.points,
-    progressLearningStreak: summary.streak,
-    progressOverallPercentage: summary.percentage + "%",
-    progressCompletedCount: completedCount,
-    progressAvailableCount: totalExercises,
-  };
-
-  Object.entries(summaryElements).forEach(([id, value]) => {
-    const element = document.getElementById(id);
-
-    if (element) {
-      element.textContent = value;
+    if (!session || !session.userId) {
+      console.warn("No active student session found.");
+      return;
     }
-  });
 
-  // Update the overall progress bar.
-  updateProgressElement("overall", overallPercentage);
+    const userId = session.userId;
 
-  // Update language and category statistics.
-  renderProgressLanguageStatistics(exercises, completedExercises, submissions);
+    const [exercises, progress, submissions, challengeCompletions] =
+      await Promise.all([
+        CodifyStorage.getExercisesAsync(),
+        CodifyStorage.getUserProgressAsync(userId),
+        CodifyStorage.getUserSubmissionsAsync(userId),
+        CodifyStorage.getUserChallengeCompletionsAsync(userId),
+      ]);
 
-  renderProgressCategoryStatistics(exercises, completedExercises);
+    // Prevent updating the dashboard if the active user has changed.
+    if (currentCodifyUser?.userId !== userId) {
+      return;
+    }
 
-  // Update progress charts.
-  initializeProgressCharts("week");
+    const completedExercises = Array.isArray(progress.completedExercises)
+      ? [...new Set(progress.completedExercises.map(String))]
+      : [];
 
-  console.log("Enhanced Progress Tracker updated:", summary);
+    const successfulSubmissions = submissions.filter(isSubmissionCorrect);
+
+    const failedSubmissions = submissions.filter(
+      (submission) => !isSubmissionCorrect(submission),
+    );
+
+    const completedCount = exercises.filter((exercise) =>
+      completedExercises.includes(String(exercise.id)),
+    ).length;
+
+    const totalExercises = exercises.length;
+
+    const overallPercentage =
+      totalExercises > 0
+        ? Math.round((completedCount / totalExercises) * 100)
+        : 0;
+
+    const summary = {
+      exercises: completedCount,
+      challenges: new Set(challengeCompletions.map((item) => item.challengeId))
+        .size,
+      submissions: submissions.length,
+      successful: successfulSubmissions.length,
+      failed: failedSubmissions.length,
+      points: Number(progress.points) || 0,
+      streak: calculateLearningStreak(submissions),
+      percentage: overallPercentage,
+    };
+
+    const summaryElements = {
+      progressExercisesCompleted: summary.exercises,
+      progressChallengesCompleted: summary.challenges,
+      progressTotalSubmissions: summary.submissions,
+      progressSuccessfulSubmissions: summary.successful,
+      progressFailedSubmissions: summary.failed,
+      progressTotalPoints: summary.points,
+      progressLearningStreak: summary.streak,
+      progressOverallPercentage: summary.percentage + "%",
+      progressCompletedCount: completedCount,
+      progressAvailableCount: totalExercises,
+    };
+
+    Object.entries(summaryElements).forEach(([id, value]) => {
+      const element = document.getElementById(id);
+
+      if (element) {
+        element.textContent = value;
+      }
+    });
+
+    // Update the overall progress bar.
+    updateProgressElement("overall", overallPercentage);
+
+    // Update language and category statistics.
+    renderProgressLanguageStatistics(
+      exercises,
+      completedExercises,
+      submissions,
+    );
+
+    renderProgressCategoryStatistics(exercises, completedExercises);
+
+    // Update progress charts.
+    initializeProgressCharts("week");
+
+    console.log(
+      "Enhanced Progress Tracker loaded from async storage:",
+      summary,
+    );
+  } catch (error) {
+    console.error("Enhanced Progress Tracker loading failed:", error);
+  }
 }
 
 // ==========================================================

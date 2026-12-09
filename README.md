@@ -1,31 +1,40 @@
-# [App Name]
-<!-- About your app: what does your app do? Example: "Today's carinderia menu and orders, without paper." -->
+# CODIFY
+
+Codify is a student-friendly coding practice platform designed to help IT and Computer Engineering students strengthen their programming fundamentals, improve problem-solving skills, and gain hands-on coding experience through interactive exercises and programming challenges.
 
 ## Problem
-<!-- 1–2 sentences in bulleted form. Keep it direct. What everyday problem does your app solve? Who has this problem, and where?
-Example: Carinderia owners in Manolo Fortich write orders on paper and lose track during lunch rush. -->
+
+- Many IT and Computer Engineering students struggle to consistently practice programming outside the classroom because they lack a simple and accessible platform for applying what they learn.
+
+- Beginners may find existing coding platforms overwhelming due to complicated interfaces, advanced features, and exercises that are not suited to their current skill level.
 
 ## Target Users
-<!-- List 1–2 types of people who will use your app. Be specific.
-Example: Carinderia owners; customers ordering for pickup -->
+
+- Beginner Programming Students – IT and Computer Engineering students who need simple coding exercises to strengthen their programming fundamentals, logic, and problem-solving skills.
+
+- Intermediate Programming Students – Students who already understand basic programming concepts and want additional exercises and challenges to improve their coding skills.
 
 ## Solution
-<!-- Add your solution -->
+
+Codify provides a clean, accessible, and beginner-friendly web platform where students can practice programming at their own pace. It offers categorized coding exercises, interactive coding activities, and progress-tracking features that allow learners to apply programming concepts, identify errors, and gradually improve their skills.
 
 ## Main Feature
-<!-- The ONE thing your app must do. If you removed everything else, what's left?
-Example: Customers view today's menu; the owner adds and tracks orders. -->
+
+Interactive Coding Practice – Students can explore programming exercises by category and difficulty, write and run code using the integrated code editor, and complete activities to improve their programming and problem-solving skills.
 
 ## Pages
-<!-- List 3–5 pages and one line on what each page shows. Homepage and App page are required. -->
-- Homepage:
-- App page:
-- Cart or Subscription page:
-- 
+
+- Homepage: Introduces Codify, its purpose, and its main features, providing users with an entry point to start learning and coding.
+- App Page (Dashboard): Displays the user's profile, learning progress, available coding activities, and exercise categories.
+- Exercises Page: Organizes programming exercises by topic, programming language, and difficulty level.
+- Code Editor Page: Provides an interactive coding environment where students can write, run, and test their solutions.
+- Progress Page: Displays completed exercises and tracks the user's coding practice and learning progress.
 
 ## Team
-<!-- Name – role. Example: Juan Dela Cruz – Developer -->
-- 
+
+- Sofio Joshua Y. Ortega – Developer
+- EG Bert Umala – Developer
 
 ## Live Link
+
 <!-- Add your GitHub Pages link once deployed. -->

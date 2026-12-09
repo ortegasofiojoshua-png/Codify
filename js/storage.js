@@ -19,6 +19,30 @@ const CodifyStorage = (() => {
   };
 
   // 2. GENERAL STORAGE
+  // Keep IndexedDB synchronized without changing
+  // the synchronous localStorage API.
+  let indexedDBWriteQueue = Promise.resolve();
+
+  function mirrorToIndexedDB(operation, key, value) {
+    if (typeof CodifyDatabase === "undefined") {
+      return;
+    }
+
+    indexedDBWriteQueue = indexedDBWriteQueue
+      .then(() => {
+        if (operation === "set") {
+          return CodifyDatabase.set(key, value);
+        }
+
+        if (operation === "remove") {
+          return CodifyDatabase.remove(key);
+        }
+      })
+      .catch((error) => {
+        console.error("IndexedDB synchronization error:", error);
+      });
+  }
+
   function get(key) {
     try {
       const data = localStorage.getItem(key);
@@ -32,6 +56,9 @@ const CodifyStorage = (() => {
   function set(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
+
+      mirrorToIndexedDB("set", key, value);
+
       return true;
     } catch (error) {
       console.error("Storage saving error:", error);
@@ -42,6 +69,9 @@ const CodifyStorage = (() => {
   function remove(key) {
     try {
       localStorage.removeItem(key);
+
+      mirrorToIndexedDB("remove", key);
+
       return true;
     } catch (error) {
       console.error("Storage removal error:", error);

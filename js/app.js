@@ -79,7 +79,10 @@ function loadMonacoEditor() {
     return codifyMonacoLoadPromise;
   }
 
-  if (typeof window.require !== "function") {
+  if (
+    typeof window.require !== "function" ||
+    typeof window.require.config !== "function"
+  ) {
     return Promise.reject(
       new Error(
         "Monaco Editor loader was not found. Check app.html script loading order.",
@@ -87,19 +90,12 @@ function loadMonacoEditor() {
     );
   }
 
-  window.require.config({
-    paths: {
-      vs: MONACO_CDN_BASE + "vs",
-    },
-  });
-
   window.MonacoEnvironment = {
     getWorkerUrl: function () {
       const workerCode = `
         self.MonacoEnvironment = {
           baseUrl: '${MONACO_CDN_BASE}'
         };
-
         importScripts(
           '${MONACO_CDN_BASE}vs/base/worker/workerMain.js'
         );
@@ -111,11 +107,17 @@ function loadMonacoEditor() {
     },
   };
 
+  window.require.config({
+    paths: {
+      vs: MONACO_CDN_BASE + "vs",
+    },
+  });
+
   codifyMonacoLoadPromise = new Promise((resolve, reject) => {
     window.require(
       ["vs/editor/editor.main"],
       function () {
-        if (window.monaco && window.monaco.editor) {
+        if (window.monaco?.editor) {
           resolve(window.monaco);
         } else {
           reject(
@@ -129,6 +131,7 @@ function loadMonacoEditor() {
     );
   }).catch((error) => {
     codifyMonacoLoadPromise = null;
+    console.error("Monaco loading failed:", error);
     throw error;
   });
 
@@ -197,6 +200,8 @@ function initializeApp() {
   initializeCategoryFilters();
   initializeExerciseDetails();
 
+  // FEATURE 1: PROGRAMMING CHALLENGES
+  initializeProgrammingChallenges();
   initializeDashboardStatistics();
   initializeProgressOverview();
   initializeRecentActivity();
@@ -1315,9 +1320,9 @@ function openExerciseDetails(exercise) {
     if (!codifyMonacoEditor || editorDisposed) return;
 
     window.dispatchEvent(
-      new CustomEvent("codify:submit", {
+      new CustomEvent("codify:submit-challenge", {
         detail: {
-          exercise: exercise,
+          challenge,
           sourceCode: codifyMonacoEditor.getValue(),
           stdin: inputField.value,
         },
@@ -2464,6 +2469,709 @@ function showExerciseFormFeedback(message, className) {
   feedback.textContent = message;
   feedback.className = className;
   feedback.style.display = "block";
+}
+
+// ==========================================================
+// FEATURE 1: PROGRAMMING CHALLENGES
+// ==========================================================
+
+// ----------------------------------------------------------
+// 1. DEFAULT PROGRAMMING CHALLENGES
+// ----------------------------------------------------------
+
+function getDefaultProgrammingChallenges() {
+  return [
+    {
+      id: "daily-js-001",
+      title: "Add Two Numbers",
+      description:
+        "Write a program that reads two numbers and displays their sum.",
+      language: "javascript",
+      category: "operators",
+      difficulty: "beginner",
+      points: 15,
+      type: "daily",
+      instructions: [
+        "Read two numbers from standard input.",
+        "Calculate their sum.",
+        "Display the result using console.log().",
+      ],
+      starterCode: `const fs = require("fs");
+
+const input = fs.readFileSync(0, "utf8").trim().split(/\\s+/).map(Number);
+
+// Calculate and display the sum
+`,
+      testCases: [
+        { input: "3 4", expectedOutput: "7", hidden: false },
+        { input: "10 5", expectedOutput: "15", hidden: true },
+      ],
+    },
+    {
+      id: "weekly-js-001",
+      title: "Even or Odd",
+      description: "Determine whether an input number is even or odd.",
+      language: "javascript",
+      category: "conditionals",
+      difficulty: "beginner",
+      points: 30,
+      type: "weekly",
+      instructions: [
+        "Read an integer from standard input.",
+        "Use the modulo operator to check divisibility by 2.",
+        "Display Even or Odd.",
+      ],
+      starterCode: `const fs = require("fs");
+
+const number = Number(fs.readFileSync(0, "utf8").trim());
+
+// Determine whether the number is even or odd
+`,
+      testCases: [
+        { input: "8", expectedOutput: "Even", hidden: false },
+        { input: "7", expectedOutput: "Odd", hidden: true },
+      ],
+    },
+    {
+      id: "available-js-001",
+      title: "Find the Largest Number",
+      description: "Read two numbers and display the larger value.",
+      language: "javascript",
+      category: "conditionals",
+      difficulty: "beginner",
+      points: 20,
+      type: "available",
+      instructions: [
+        "Read two numbers from standard input.",
+        "Compare the two numbers.",
+        "Display the larger number.",
+      ],
+      starterCode: `const fs = require("fs");
+
+const input = fs.readFileSync(0, "utf8").trim().split(/\\s+/).map(Number);
+
+// Find and display the larger number
+`,
+      testCases: [
+        { input: "12 8", expectedOutput: "12", hidden: false },
+        { input: "5 20", expectedOutput: "20", hidden: true },
+      ],
+    },
+  ];
+}
+
+// ----------------------------------------------------------
+// 2. INITIALIZE PROGRAMMING CHALLENGES
+// ----------------------------------------------------------
+
+let activeChallengeTab = "daily";
+
+function initializeProgrammingChallenges() {
+  const challengeList = document.getElementById("challengeList");
+
+  if (!challengeList || !currentCodifyUser) return;
+
+  let challenges = CodifyStorage.getChallenges() || [];
+
+  // Add default challenges only when the library is empty.
+  if (challenges.length === 0) {
+    challenges = getDefaultProgrammingChallenges();
+    CodifyStorage.saveChallenges(challenges);
+  }
+
+  const challengeSection = document.getElementById("programming-challenges");
+
+  if (challengeSection?.dataset.initialized === "true") {
+    renderProgrammingChallenges();
+    return;
+  }
+
+  if (challengeSection) {
+    challengeSection.dataset.initialized = "true";
+  }
+
+  // Challenge tabs.
+  document.querySelectorAll("[data-challenge-tab]").forEach((button) => {
+    button.addEventListener("click", () => {
+      activeChallengeTab = button.dataset.challengeTab;
+
+      document.querySelectorAll("[data-challenge-tab]").forEach((tab) => {
+        tab.classList.toggle(
+          "active",
+          tab.dataset.challengeTab === activeChallengeTab,
+        );
+      });
+
+      renderProgrammingChallenges();
+    });
+  });
+
+  // Challenge filters.
+  [
+    "challengeLanguageFilter",
+    "challengeDifficultyFilter",
+    "challengeCategoryFilter",
+    "challengeTypeFilter",
+    "challengeStatusFilter",
+  ].forEach((id) => {
+    document.getElementById(id)?.addEventListener("change", () => {
+      renderProgrammingChallenges();
+    });
+  });
+
+  // Start challenge buttons.
+  challengeList.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-start-challenge]");
+
+    if (!button) return;
+
+    const challengeId = button.dataset.startChallenge;
+
+    const challenge = CodifyStorage.getChallengeById(challengeId);
+
+    if (challenge) {
+      openChallengeDetails(challenge);
+    }
+  });
+
+  renderProgrammingChallenges();
+}
+
+// ----------------------------------------------------------
+// 3. CHALLENGE PERIOD
+// ----------------------------------------------------------
+
+function getChallengePeriodForApp(challenge) {
+  const today = new Date();
+
+  if (challenge.type === "daily") {
+    return getLocalDateString(today);
+  }
+
+  if (challenge.type === "weekly") {
+    const monday = new Date(today);
+
+    const day = monday.getDay();
+
+    const difference = day === 0 ? -6 : 1 - day;
+
+    monday.setDate(monday.getDate() + difference);
+
+    return getLocalDateString(monday);
+  }
+
+  return "available";
+}
+
+// ----------------------------------------------------------
+// 4. CHALLENGE COMPLETION CHECK
+// ----------------------------------------------------------
+
+function isProgrammingChallengeCompleted(challenge) {
+  if (!currentCodifyUser) return false;
+
+  const period = getChallengePeriodForApp(challenge);
+
+  return CodifyStorage.isChallengeCompleted(
+    currentCodifyUser.userId,
+    challenge.id,
+    period,
+  );
+}
+
+// ----------------------------------------------------------
+// 5. RENDER PROGRAMMING CHALLENGES
+// ----------------------------------------------------------
+
+function renderProgrammingChallenges() {
+  const challengeList = document.getElementById("challengeList");
+
+  if (!challengeList || !currentCodifyUser) return;
+
+  const challenges = CodifyStorage.getChallenges() || [];
+
+  const completions =
+    CodifyStorage.getUserChallengeCompletions(currentCodifyUser.userId) || [];
+
+  const completedIds = new Set(completions.map((item) => item.challengeId));
+
+  const language =
+    document.getElementById("challengeLanguageFilter")?.value || "all";
+
+  const difficulty =
+    document.getElementById("challengeDifficultyFilter")?.value || "all";
+
+  const category =
+    document.getElementById("challengeCategoryFilter")?.value || "all";
+
+  const type = document.getElementById("challengeTypeFilter")?.value || "all";
+
+  const status =
+    document.getElementById("challengeStatusFilter")?.value || "all";
+
+  const filteredChallenges = challenges.filter((challenge) => {
+    const completed = completedIds.has(challenge.id);
+
+    const matchesTab =
+      activeChallengeTab === "completed"
+        ? completed
+        : challenge.type === activeChallengeTab;
+
+    const matchesLanguage =
+      language === "all" || challenge.language === language;
+
+    const matchesDifficulty =
+      difficulty === "all" || challenge.difficulty === difficulty;
+
+    const matchesCategory =
+      category === "all" || challenge.category === category;
+
+    const matchesType = type === "all" || challenge.type === type;
+
+    const matchesStatus =
+      status === "all" ||
+      (status === "completed" && completed) ||
+      (status === "incomplete" && !completed);
+
+    return (
+      matchesTab &&
+      matchesLanguage &&
+      matchesDifficulty &&
+      matchesCategory &&
+      matchesType &&
+      matchesStatus
+    );
+  });
+
+  if (filteredChallenges.length === 0) {
+    challengeList.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">
+          <i class="bi bi-code-square"></i>
+        </div>
+
+        <h3>No challenges found</h3>
+
+        <p>
+          Try another tab or adjust your challenge filters.
+        </p>
+      </div>
+    `;
+
+    return;
+  }
+
+  challengeList.innerHTML = filteredChallenges
+    .map((challenge) => {
+      const completed = isProgrammingChallengeCompleted(challenge);
+
+      return `
+      <article class="exercise-card challenge-card">
+
+        <div class="exercise-card-header">
+          <span class="exercise-language">
+            ${escapeHTML(getLanguageName(challenge.language))}
+          </span>
+
+          <span class="exercise-difficulty difficulty-${escapeHTML(
+            challenge.difficulty,
+          )}">
+            ${escapeHTML(capitalize(challenge.difficulty))}
+          </span>
+        </div>
+
+        <div class="exercise-card-body">
+
+          <span class="exercise-category">
+            <i class="bi bi-grid"></i>
+            ${escapeHTML(getCategoryName(challenge.category))}
+          </span>
+
+          <h3>${escapeHTML(challenge.title)}</h3>
+
+          <p>${escapeHTML(challenge.description)}</p>
+
+          <span class="challenge-type">
+            ${escapeHTML(capitalize(challenge.type))} Challenge
+          </span>
+
+        </div>
+
+        <div class="exercise-card-footer">
+
+          <span class="exercise-points">
+            <i class="bi bi-lightning-charge"></i>
+            ${Number(challenge.points) || 0} Points
+          </span>
+
+          <button
+            type="button"
+            class="btn-primary-custom exercise-start-button"
+            data-start-challenge="${escapeHTML(challenge.id)}"
+          >
+            ${completed ? "Review Challenge" : "Start Challenge"}
+            <i class="bi bi-arrow-right"></i>
+          </button>
+
+        </div>
+
+        ${
+          completed
+            ? `<div class="challenge-completed-label">
+                <i class="bi bi-check-circle"></i> Completed
+              </div>`
+            : ""
+        }
+
+      </article>
+    `;
+    })
+    .join("");
+}
+
+// ----------------------------------------------------------
+// 6. OPEN CHALLENGE WORKSPACE
+// ----------------------------------------------------------
+
+function openChallengeDetails(challenge) {
+  let modalElement = document.getElementById("challengeDetailsModal");
+
+  if (!modalElement) {
+    modalElement = document.createElement("div");
+    modalElement.id = "challengeDetailsModal";
+    modalElement.className = "modal fade";
+    modalElement.tabIndex = -1;
+    modalElement.setAttribute("aria-hidden", "true");
+
+    document.body.appendChild(modalElement);
+  }
+
+  if (codifyMonacoEditor) {
+    codifyMonacoEditor.dispose();
+    codifyMonacoEditor = null;
+  }
+
+  modalElement.innerHTML = `
+    <div class="modal-dialog">
+      <div class="modal-content codify-workspace">
+
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title fw-bold">
+              ${escapeHTML(challenge.title)}
+            </h5>
+
+            <small class="text-muted">
+              ${escapeHTML(getLanguageName(challenge.language))}
+              &bull;
+              ${escapeHTML(capitalize(challenge.difficulty))}
+              &bull;
+              ${Number(challenge.points) || 0} points
+            </small>
+          </div>
+
+          <button
+            type="button"
+            class="btn-close"
+            data-bs-dismiss="modal"
+            aria-label="Close"
+          ></button>
+        </div>
+
+        <div class="modal-body codify-workspace-body">
+
+          <aside class="codify-problem-panel">
+            <h5>Challenge Description</h5>
+
+            <p>${escapeHTML(challenge.description || "")}</p>
+
+            <hr>
+
+            <h5>Instructions</h5>
+
+            <ol>
+              ${(challenge.instructions || [])
+                .map((item) => `<li>${escapeHTML(item)}</li>`)
+                .join("")}
+            </ol>
+
+            <hr>
+
+            <p>
+              <i class="bi bi-lightbulb"></i>
+              Complete the challenge and pass its test cases
+              to earn points.
+            </p>
+          </aside>
+
+          <section class="codify-editor-panel">
+
+            <div class="editor-toolbar">
+
+              <span class="editor-file-name">
+                <i class="bi bi-file-earmark-code"></i>
+                Main.${
+                  challenge.language === "java"
+                    ? "java"
+                    : challenge.language === "c"
+                      ? "c"
+                      : "js"
+                }
+              </span>
+
+              <div class="editor-buttons">
+
+                <button
+                  id="resetChallengeCode"
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary"
+                >
+                  <i class="bi bi-arrow-counterclockwise"></i>
+                  Reset
+                </button>
+
+                <button
+                  id="runChallengeCode"
+                  type="button"
+                  class="btn btn-sm btn-primary"
+                  disabled
+                >
+                  <i class="bi bi-play-fill"></i>
+                  Run
+                </button>
+
+              </div>
+            </div>
+
+            <div
+              id="challengeMonacoEditor"
+              class="monaco-editor-container"
+            ></div>
+
+          </section>
+
+          <aside class="codify-output-panel">
+
+            <div class="output-header">
+              <h5>
+                <i class="bi bi-terminal"></i>
+                Output & Console
+              </h5>
+
+              <button
+                id="clearChallengeOutput"
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+              >
+                <i class="bi bi-trash"></i>
+                Clear
+              </button>
+            </div>
+
+            <label class="form-label">PROGRAM OUTPUT</label>
+
+            <div
+              id="challengeOutput"
+              class="exercise-output"
+              role="status"
+              aria-live="polite"
+            >
+              Your program output will appear here...
+            </div>
+
+            <hr>
+
+            <label for="challengeInput" class="form-label">
+              <i class="bi bi-keyboard"></i>
+              Custom Input (stdin)
+            </label>
+
+            <textarea
+              id="challengeInput"
+              class="form-control"
+              rows="5"
+              placeholder="Enter program input here..."
+            ></textarea>
+
+          </aside>
+
+        </div>
+
+        <div class="modal-footer">
+
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            data-bs-dismiss="modal"
+          >
+            Close
+          </button>
+
+          <button
+            id="submitChallengeCode"
+            type="button"
+            class="btn btn-success"
+            disabled
+          >
+            <i class="bi bi-check-circle me-1"></i>
+            Submit Challenge
+          </button>
+
+        </div>
+
+      </div>
+    </div>
+  `;
+
+  const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+
+  const runButton = modalElement.querySelector("#runChallengeCode");
+  const submitButton = modalElement.querySelector("#submitChallengeCode");
+
+  const outputConsole = modalElement.querySelector("#challengeOutput");
+
+  const inputField = modalElement.querySelector("#challengeInput");
+
+  const resetButton = modalElement.querySelector("#resetChallengeCode");
+
+  const clearButton = modalElement.querySelector("#clearChallengeOutput");
+
+  let editorDisposed = false;
+
+  // Initialize Monaco when the modal becomes visible.
+  modalElement.addEventListener(
+    "shown.bs.modal",
+    async function initializeChallengeEditor() {
+      try {
+        const editorContainer = modalElement.querySelector(
+          "#challengeMonacoEditor",
+        );
+
+        const monacoInstance = await loadMonacoEditor();
+
+        if (!monacoInstance || !monacoInstance.editor) {
+          throw new Error("Monaco Editor failed to load.");
+        }
+
+        if (
+          !modalElement.classList.contains("show") ||
+          !editorContainer?.isConnected
+        ) {
+          return;
+        }
+
+        if (codifyMonacoEditor) {
+          codifyMonacoEditor.dispose();
+          codifyMonacoEditor = null;
+        }
+
+        const editor = monacoInstance.editor.create(editorContainer, {
+          value: challenge.starterCode || "",
+          language: getMonacoLanguage(challenge.language),
+
+          theme:
+            document.documentElement.dataset.theme === "light"
+              ? "vs"
+              : "vs-dark",
+
+          automaticLayout: true,
+          fontSize: 14,
+          fontFamily: "Consolas, 'Courier New', monospace",
+
+          minimap: { enabled: false },
+          lineNumbers: "on",
+          scrollBeyondLastLine: false,
+          wordWrap: "on",
+          tabSize: 4,
+
+          padding: {
+            top: 15,
+            bottom: 15,
+          },
+        });
+
+        codifyMonacoEditor = editor;
+        console.log("EDITOR INITIAL CONTENT:", editor.getValue());
+
+        editorDisposed = false;
+
+        editor.layout();
+        editor.focus();
+
+        runButton.disabled = false;
+        submitButton.disabled = false;
+
+        console.log("Challenge Monaco Editor initialized.");
+      } catch (error) {
+        console.error("Challenge editor error:", error);
+
+        outputConsole.textContent =
+          "Unable to initialize Monaco Editor: " + error.message;
+      }
+    },
+    { once: true },
+  );
+
+  // Dispose of Monaco when the challenge modal closes.
+  modalElement.addEventListener(
+    "hidden.bs.modal",
+    function disposeChallengeEditor() {
+      if (codifyMonacoEditor) {
+        codifyMonacoEditor.dispose();
+        codifyMonacoEditor = null;
+      }
+
+      editorDisposed = true;
+    },
+    { once: true },
+  );
+
+  // RUN CHALLENGE CODE.
+  runButton.addEventListener("click", () => {
+    if (!codifyMonacoEditor || editorDisposed) return;
+
+    window.dispatchEvent(
+      new CustomEvent("codify:run-challenge", {
+        detail: {
+          challenge,
+          sourceCode: codifyMonacoEditor.getValue(),
+          stdin: inputField.value,
+        },
+      }),
+    );
+  });
+
+  // SUBMIT CHALLENGE.
+  submitButton.addEventListener("click", () => {
+    if (!codifyMonacoEditor || editorDisposed) return;
+    console.log("CODE BEING SUBMITTED:\n", codifyMonacoEditor.getValue());
+
+    window.dispatchEvent(
+      new CustomEvent("codify:submit-challenge", {
+        detail: {
+          challenge,
+          sourceCode: codifyMonacoEditor.getValue(),
+          stdin: inputField.value,
+        },
+      }),
+    );
+  });
+
+  // RESET CHALLENGE CODE.
+  resetButton.addEventListener("click", () => {
+    if (!codifyMonacoEditor || editorDisposed) return;
+
+    if (confirm("Are you sure you want to reset your code?")) {
+      codifyMonacoEditor.setValue(challenge.starterCode || "");
+    }
+  });
+
+  // CLEAR CHALLENGE OUTPUT.
+  clearButton.addEventListener("click", () => {
+    outputConsole.textContent = "Your program output will appear here...";
+  });
+
+  modal.show();
 }
 
 // ==========================================================

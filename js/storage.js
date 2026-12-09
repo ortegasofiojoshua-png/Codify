@@ -435,13 +435,85 @@ const CodifyStorage = (() => {
     };
   }
 
-  // 12. EXPORT FUNCTIONS
+  // ==========================================================
+  // 12. ASYNCHRONOUS STORAGE API
+  // IndexedDB primary, localStorage fallback
+  // ==========================================================
+
+  async function getAsync(key) {
+    try {
+      const value = await CodifyDatabase.get(key);
+
+      if (value !== null) {
+        return value;
+      }
+
+      const rawValue = localStorage.getItem(key);
+
+      if (rawValue === null) {
+        return null;
+      }
+
+      let fallbackValue;
+
+      try {
+        fallbackValue = JSON.parse(rawValue);
+      } catch {
+        fallbackValue = rawValue;
+      }
+
+      await CodifyDatabase.set(key, fallbackValue);
+
+      return fallbackValue;
+    } catch (error) {
+      console.error("IndexedDB read failed:", error);
+      return get(key);
+    }
+  }
+
+  async function setAsync(key, value) {
+    try {
+      await CodifyDatabase.set(key, value);
+
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (backupError) {
+        console.warn("localStorage backup failed:", backupError);
+      }
+
+      return true;
+    } catch (error) {
+      console.error("IndexedDB write failed:", error);
+      return set(key, value);
+    }
+  }
+
+  async function removeAsync(key) {
+    try {
+      await CodifyDatabase.remove(key);
+      localStorage.removeItem(key);
+
+      return true;
+    } catch (error) {
+      console.error("IndexedDB removal failed:", error);
+      return remove(key);
+    }
+  }
+
+  // ==========================================================
+  // 13. EXPORT FUNCTIONS
+  // ==========================================================
+
   return {
     KEYS,
 
     get,
     set,
     remove,
+
+    getAsync,
+    setAsync,
+    removeAsync,
 
     getUsers,
     saveUsers,
